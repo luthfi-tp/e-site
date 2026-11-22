@@ -62,6 +62,13 @@ app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 
 // Routes
+app.get("/", (req, res) => {
+  res.json({
+    status: "success",
+    message: "Hayroo Backend API is running",
+    frontend: "http://localhost:3000",
+  });
+});
 app.use("/api", authRouter);
 app.use("/api/user", usersRouter);
 app.use("/api/category", categoryRouter);
