@@ -42,6 +42,7 @@ const AllCategory = (props) => {
         <table className="table-auto border w-full my-2">
           <thead>
             <tr>
+              <th className="px-4 py-2 border">Order ID</th>
               <th className="px-4 py-2 border">Products</th>
               <th className="px-4 py-2 border">Status</th>
               <th className="px-4 py-2 border">Total (₹)</th>
@@ -96,6 +97,7 @@ const CategoryTable = ({ order, editOrder }) => {
   return (
     <Fragment>
       <tr className="border-b">
+        <td className="hover:bg-gray-200 p-2 text-center text-sm font-medium">{order.orderCode || `HY-${moment(order.createdAt).format("YYYYMMDD")}-${String(order._id).slice(-6).toUpperCase()}`}</td>
         <td className="w-48 hover:bg-gray-200 p-2 flex flex-col space-y-1">
           {order.allProduct.map((product, i) => {
             return (

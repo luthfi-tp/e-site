@@ -33,6 +33,7 @@ class Product {
     try {
       let Products = await productModel
         .find({})
+        .select('-stockHistory')
         .populate("pCategory", "_id cName")
         .sort({ _id: -1 });
       if (Products) {
@@ -153,11 +154,16 @@ class Product {
         Product.deleteImages(pImages.split(","), "string");
       }
       try {
-        let editProduct = productModel.findByIdAndUpdate(pId, editData);
-        editProduct.exec((err) => {
-          if (err) console.log(err);
-          return res.json({ success: "Product edit successfully" });
-        });
+        const current = await productModel.findById(pId);
+        if (!current) return res.status(404).json({ error: 'Product not found' });
+        const stock = Number(pQuantity);
+        if (!Number.isInteger(stock) || stock < 0) return res.status(400).json({ error: 'Invalid stock quantity' });
+        if (current.variants.length) editData.pQuantity = current.pQuantity;
+        const update = { $set: editData };
+        if (!current.variants.length && stock !== current.pQuantity) update.$push = { stockHistory: { delta: stock - current.pQuantity, reason: 'Product editor adjustment', actor: String(req.userDetails._id) } };
+        const saved = await productModel.findOneAndUpdate({ _id: pId, updatedAt: current.updatedAt }, update);
+        if (!saved) return res.status(409).json({ error: 'Stock changed. Refresh and retry' });
+        return res.json({ success: 'Product edit successfully' });
       } catch (err) {
         console.log(err);
       }
@@ -191,6 +197,7 @@ class Product {
       try {
         let singleProduct = await productModel
           .findById(pId)
+          .select('-stockHistory')
           .populate("pCategory", "cName")
           .populate("pRatingsReviews.user", "name email userImage");
         if (singleProduct) {
@@ -211,6 +218,7 @@ class Product {
       try {
         let products = await productModel
           .find({ pCategory: catId })
+          .select('-stockHistory')
           .populate("pCategory", "cName");
         if (products) {
           return res.json({ Products: products });

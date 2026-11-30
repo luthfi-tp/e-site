@@ -23,6 +23,13 @@ const productSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    lowStockThreshold: { type: Number, default: 5, min: 0 },
+    costPrice: { type: Number, min: 0, select: false },
+    hsn: String,
+    seoTitle: { type: String, maxlength: 160 },
+    seoDescription: { type: String, maxlength: 320 },
+    variants: [{ sku: String, size: String, color: String, stock: { type: Number, min: 0, default: 0 } }],
+    stockHistory: { type: [{ at: { type: Date, default: Date.now }, variantId: String, delta: Number, reason: String, actor: String }], select: false },
     pCategory: {
       type: ObjectId,
       ref: "categories",

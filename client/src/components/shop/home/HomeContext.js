@@ -1,67 +1,20 @@
-export const homeState = {
-  categoryListDropdown: false,
-  filterListDropdown: false,
-  searchDropdown: false,
-  products: null,
-  allProducts: null,
-  loading: false,
-  sliderImages: [],
+export const homeState = { products: null, allProducts: null, loading: false, sliderImages: [], search: "", sort: "featured", maxPrice: "", inStock: false };
+const selectProducts = (state) => {
+  const query = state.search.toLowerCase();
+  const products = (state.allProducts || []).filter((item) => `${item.pName || ""} ${item.pDescription || ""} ${(item.pCategory && item.pCategory.cName) || ""}`.toLowerCase().includes(query) && (!state.inStock || Number(item.pQuantity) > 0) && (!state.maxPrice || Number(item.pPrice) <= Number(state.maxPrice)));
+  if (state.sort === "price-low") products.sort((a, b) => Number(a.pPrice) - Number(b.pPrice));
+  if (state.sort === "price-high") products.sort((a, b) => Number(b.pPrice) - Number(a.pPrice));
+  if (state.sort === "name") products.sort((a, b) => String(a.pName).localeCompare(String(b.pName)));
+  return { ...state, products };
 };
-
 export const homeReducer = (state, action) => {
   switch (action.type) {
-    case "categoryListDropdown":
-      return {
-        ...state,
-        categoryListDropdown: action.payload,
-        filterListDropdown: false,
-        searchDropdown: false,
-      };
-    case "filterListDropdown":
-      return {
-        ...state,
-        categoryListDropdown: false,
-        filterListDropdown: action.payload,
-        searchDropdown: false,
-      };
-    case "searchDropdown":
-      return {
-        ...state,
-        categoryListDropdown: false,
-        filterListDropdown: false,
-        searchDropdown: action.payload,
-      };
-    case "setProducts":
-      return {
-        ...state,
-        products: action.payload,
-        allProducts: action.payload,
-      };
-    case "searchHandleInReducer":
-      return {
-        ...state,
-        products: (state.allProducts || []).filter((item) =>
-          `${item.pName || ""} ${item.pDescription || ""}`.toLowerCase().includes(String(action.payload || "").toLowerCase())
-        ),
-      };
-    case "sortProducts": {
-      const products = [...(action.payload === "featured" ? (state.allProducts || state.products || []) : (state.products || []))];
-      if (action.payload === "price-low") products.sort((a, b) => Number(a.pPrice) - Number(b.pPrice));
-      if (action.payload === "price-high") products.sort((a, b) => Number(b.pPrice) - Number(a.pPrice));
-      if (action.payload === "name") products.sort((a, b) => String(a.pName).localeCompare(String(b.pName)));
-      return { ...state, products };
-    }
-    case "loading":
-      return {
-        ...state,
-        loading: action.payload,
-      };
-    case "sliderImages":
-      return {
-        ...state,
-        sliderImages: action.payload,
-      };
-    default:
-      return state;
+    case "setProducts": return selectProducts({ ...state, allProducts: action.payload });
+    case "searchHandleInReducer": return selectProducts({ ...state, search: String(action.payload || "").trim() });
+    case "sortProducts": return selectProducts({ ...state, sort: action.payload });
+    case "filterProducts": return selectProducts({ ...state, ...action.payload });
+    case "loading": return { ...state, loading: action.payload };
+    case "sliderImages": return { ...state, sliderImages: action.payload };
+    default: return state;
   }
 };

@@ -161,7 +161,7 @@ class Auth {
         const login = await bcrypt.compare(password, data.password);
         if (login) {
           const allowedAdmins = (process.env.ADMIN_EMAILS || "").split(",").map((address) => address.trim().toLowerCase()).filter(Boolean);
-          const role = data.userRole === 1 && allowedAdmins.includes(data.email.toLowerCase()) ? 1 : 0;
+          const role = data.userRole === 1 && (allowedAdmins.includes(data.email.toLowerCase()) || require('../config/commerceRules').permissions[data.staffRole]) ? 1 : 0;
           const token = jwt.sign(
             { _id: data._id, role },
             JWT_SECRET

@@ -17,7 +17,7 @@ const Slider = (props) => {
 
   return (
     <Fragment>
-      <div className="relative mt-16 bg-gray-100 border-2">
+      <div className={`store-container hero-slider relative ${data.sliderImages.length ? "bg-gray-100" : "hidden"}`}>
         {data.sliderImages.length > 0 ? (
           <img
             className="w-full"

@@ -1,6 +1,6 @@
 import React, { Fragment } from "react";
 
-const SearchFilter = (props) => {
+const SearchFilter = ({ value, onChange }) => {
   return (
     <Fragment>
       <div className="rounded-full flex items-center justify-between overflow-hidden">
@@ -19,7 +19,9 @@ const SearchFilter = (props) => {
           </svg>
         </span>
         <input
-          placeholder="Transaction id..."
+          placeholder="Search Order ID..."
+          value={value}
+          onChange={onChange}
           className="py-2 px-2 focus:outline-none rounded-r-full w-full"
           type="text"
         />

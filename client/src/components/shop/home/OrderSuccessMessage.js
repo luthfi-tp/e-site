@@ -1,35 +1,29 @@
 import React, { Fragment, useContext } from "react";
+import { Link } from "react-router-dom";
 import { LayoutContext } from "../layout";
 
-const OrderSuccessMessage = (props) => {
+const OrderSuccessMessage = () => {
   const { data, dispatch } = useContext(LayoutContext);
+  const visible = Boolean(data.orderSuccess);
+  const orderId = typeof data.orderSuccess === "string" ? data.orderSuccess : data.orderSuccess?.id || '';
+  const close = () => dispatch({ type: "orderSuccess", payload: false });
+
+  if (!visible) return null;
   return (
     <Fragment>
-      <div
-        className={`${
-          data.orderSuccess ? "" : "hidden"
-        } fixed bottom-0 flex justify-between items-center z-30 w-full bg-gray-800 text-white text-lg py-8 md:py-16 md:text-xl px-4 text-center`}
-      >
-        <span className="w-10/12 md:w-full">
-          Your Order in process. Wait 2 days to deliver.
-        </span>
-        <span
-          onClick={(e) => dispatch({ type: "orderSuccess", payload: false })}
-          className="hover:bg-gray-400 hover:text-gray-800 p-2 rounded-full cursor-pointer"
-        >
-          <svg
-            className="w-6 h-6"
-            fill="currentColor"
-            viewBox="0 0 20 20"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <path
-              fillRule="evenodd"
-              d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-              clipRule="evenodd"
-            />
-          </svg>
-        </span>
+      <div className="order-confirmation-splash" role="dialog" aria-modal="true" aria-labelledby="order-confirmed-title">
+        <div className="order-confirmation-card">
+          <button type="button" className="order-confirmation-close" onClick={close} aria-label="Close order confirmation">×</button>
+          <div className="order-confirmation-check" aria-hidden="true">✓</div>
+          <p className="order-confirmation-eyebrow">{data.orderSuccess?.cod ? 'CASH ON DELIVERY' : 'PAYMENT SUCCESSFUL'}</p>
+          <h2 id="order-confirmed-title">Order confirmed</h2>
+          <p className="order-confirmation-copy">Thank you for shopping with Hayroo. We’ll keep you updated as your order moves through delivery.</p>
+          {orderId && <div className="order-confirmation-id"><span>Order ID</span><strong>{orderId}</strong></div>}
+          <div className="order-confirmation-actions">
+            <Link to="/user/orders" onClick={close}>View my orders</Link>
+            <Link to="/" onClick={close} className="secondary">Continue shopping</Link>
+          </div>
+        </div>
       </div>
     </Fragment>
   );

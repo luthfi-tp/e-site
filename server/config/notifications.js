@@ -35,18 +35,19 @@ const sendSMS = async (to, message) => {
 const safeNotify = (promises) => Promise.all(promises.map((promise) => promise.catch((error) => console.error("Notification delivery failed:", error.message))));
 
 exports.sendOrderConfirmation = (order, user) => {
-  const reference = String(order._id);
+  const reference = order.orderCode || String(order._id);
   const address = [order.address, order.city, order.state, order.postalCode].filter(Boolean).join(", ");
-  const message = `Hayroo: payment confirmed for order ${reference}. Total ₹${Number(order.amount).toFixed(2)}. Delivery to ${address}.`;
+  const confirmation = order.paymentMethod === 'COD' ? 'Your cash-on-delivery order is received and awaits verification. Payment is due on delivery.' : 'Your payment is confirmed and your order is being processed.';
+  const message = `Hayroo: order ${reference} confirmed. ${confirmation} Total ₹${Number(order.amount).toFixed(2)}.`;
   const subject = `Hayroo order confirmed (${reference})`;
-  const email = sendEmail(user.email, subject, `Hi ${order.customerName || user.name},\n\nYour payment is confirmed and your order is being processed.\nOrder: ${reference}\nTotal: ₹${Number(order.amount).toFixed(2)}\nDelivery address: ${address}\n\nThank you for shopping with Hayroo.`);
+  const email = sendEmail(user.email, subject, `Hi ${order.customerName || user.name},\n\n${confirmation}\nOrder: ${reference}\nTotal: ₹${Number(order.amount).toFixed(2)}\nDelivery address: ${address}\n\nView your orders and invoices: ${process.env.FRONTEND_URL || 'http://localhost:3000'}/user/orders\n\nThank you for shopping with Hayroo.`);
   const sms = sendSMS(order.phone, message);
   return safeNotify([email, sms]);
 };
 
 exports.sendStatusUpdate = (order) => {
   const user = order.user || {};
-  const reference = String(order._id);
+  const reference = order.orderCode || String(order._id);
   const subject = `Hayroo order ${reference}: ${order.status}`;
   const message = `Hayroo: order ${reference} status updated to ${order.status}.`;
   const email = sendEmail(user.email, subject, `Hi ${order.customerName || user.name || "there"},\n\nYour Hayroo order status is now: ${order.status}.\nOrder: ${reference}\n\nThank you.`);
@@ -58,4 +59,9 @@ exports.sendPasswordReset = (email, name, token) => {
   const base = String(process.env.FRONTEND_URL || "http://localhost:3000").replace(/\/$/, "");
   const link = `${base}/reset-password?token=${encodeURIComponent(token)}`;
   return safeNotify([sendEmail(email, "Reset your Hayroo password", `Hi ${name || "there"},\n\nUse this link to reset your password. It expires in 30 minutes.\n${link}\n\nIf you did not request this, you can ignore this email.`)]);
+};
+exports.sendMarketing = async (email, subject, message) => {
+  if (!process.env.RESEND_API_KEY || !process.env.NOTIFICATION_FROM_EMAIL) throw new Error('Set up email in Connections before sending');
+  const base = String(process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '');
+  return sendEmail(email, subject, `${message}\n\nManage email preferences: ${base}/user/orders`);
 };

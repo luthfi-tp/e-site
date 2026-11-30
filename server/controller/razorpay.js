@@ -12,7 +12,7 @@ function getRazorpayInstance() {
 class RazorpayController {
   async createOrder(req, res) {
     try {
-      const pricing = await calculateOrder(req.body.allProduct, req.body.couponCode);
+      const pricing = await calculateOrder(req.body.allProduct, req.body.couponCode, req.body.state);
       const razorpay = getRazorpayInstance();
       const options = {
         amount: Math.round(pricing.totalAmount * 100), // amount in paise
@@ -21,7 +21,8 @@ class RazorpayController {
       };
 
       const order = await razorpay.orders.create(options);
-      return res.json({ success: true, order, ...pricing });
+      await require('../models/commerce').Payment.create({ user: req.userDetails._id, providerOrderId: order.id, amount: pricing.totalAmount, status: 'Started' });
+      return res.json({ success: true, order, ...pricing, items: pricing.items.map(({ unitCost, ...item }) => item) });
     } catch (err) {
       console.error("Razorpay createOrder error:", err);
       return res.status(500).json({
