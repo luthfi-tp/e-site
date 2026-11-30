@@ -4,6 +4,7 @@ import {
   verifyRazorpayPayment,
   validateOrderStock,
 } from "./FetchApi";
+import axios from 'axios';
 
 export const fetchData = async (cartListProduct, dispatch) => {
   dispatch({ type: "loading", payload: true });
@@ -65,6 +66,22 @@ export const pay = async (
     return;
   }
 
+  if (state.paymentMethod === 'COD') {
+    dispatch({ type: 'loading', payload: true });
+    try {
+      const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+      const session = JSON.parse(localStorage.getItem('jwt') || '{}');
+      const quote = await axios.post(`${process.env.REACT_APP_API_URL}/api/commerce/quote`, { items: cart, couponCode, state: state.state });
+      let key = sessionStorage.getItem('hayroo-cod-key'); if (!key) { key = window.crypto.randomUUID(); sessionStorage.setItem('hayroo-cod-key', key); }
+      const response = await axios.post(`${process.env.REACT_APP_API_URL}/api/order/create-order`, { ...state, allProduct: cart, user: session.user?._id, amount: quote.data.totalAmount, couponCode, paymentMethod: 'COD', checkoutKey: key });
+      if (!response.data.success) throw new Error(response.data.error || response.data.message || 'Unable to place order');
+      localStorage.setItem('cart', '[]'); sessionStorage.removeItem('hayroo-cod-key');
+      dispatch({ type: 'cartProduct', payload: null }); dispatch({ type: 'cartTotalCost', payload: 0 }); dispatch({ type: 'inCart', payload: [] });
+      dispatch({ type: 'orderSuccess', payload: { id: response.data.orderId, cod: true } }); history.push('/');
+    } catch (e) { setState({ ...state, error: e.response?.data?.error || e.message }); }
+    finally { dispatch({ type: 'loading', payload: false }); }
+    return;
+  }
   const razorpayKey = process.env.REACT_APP_RAZORPAY_KEY_ID;
   if (!razorpayKey) {
     setState({
@@ -91,7 +108,7 @@ export const pay = async (
   }
   dispatch({ type: "loading", payload: true });
 
-  const orderRes = await createRazorpayOrder(cart, couponCode);
+  const orderRes = await createRazorpayOrder(cart, couponCode, state.state);
   if (!orderRes || !orderRes.success || !orderRes.order) {
     dispatch({ type: "loading", payload: false });
     setState({
@@ -177,7 +194,8 @@ export const pay = async (
           localStorage.setItem("cart", JSON.stringify([]));
           dispatch({ type: "cartProduct", payload: null });
           dispatch({ type: "cartTotalCost", payload: null });
-          dispatch({ type: "orderSuccess", payload: true });
+          dispatch({ type: "inCart", payload: [] });
+          dispatch({ type: "orderSuccess", payload: responseData.orderId || true });
           dispatch({ type: "loading", payload: false });
           return history.push("/");
         } else {
@@ -202,6 +220,7 @@ export const pay = async (
 
   const rzp = new window.Razorpay(options);
   rzp.on("payment.failed", (response) => {
+    axios.post(`${process.env.REACT_APP_API_URL}/api/commerce/my/payment-failed`, { providerOrderId: orderRes.order.id, note: response.error?.description || 'Payment failed in checkout' }).catch(() => {});
     dispatch({ type: "loading", payload: false });
     setState({
       ...state,

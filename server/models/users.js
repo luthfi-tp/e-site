@@ -25,6 +25,10 @@ const userSchema = new mongoose.Schema(
     phoneNumber: {
       type: Number,
     },
+    staffRole: { type: String, enum: ['manager', 'orders', 'catalog', 'marketing', 'viewer', ''], default: '' },
+    customerGroup: { type: String, default: 'General', maxlength: 80 },
+    marketingConsent: { type: Boolean, default: false },
+    whatsappConsent: { type: Boolean, default: false },
     userImage: {
       type: String,
       default: "user.png",

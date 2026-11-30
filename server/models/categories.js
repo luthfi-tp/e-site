@@ -6,6 +6,8 @@ const categorySchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    seoTitle: { type: String, maxlength: 160 },
+    seoDescription: { type: String, maxlength: 320 },
     cDescription: {
       type: String,
       required: true,

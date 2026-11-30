@@ -1,5 +1,5 @@
 import React, { Fragment, useState, useEffect, useContext } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useHistory } from "react-router-dom";
 import { ProductDetailsContext } from "./index";
 import { LayoutContext } from "../layout";
 import Submenu from "./Submenu";
@@ -9,7 +9,7 @@ import { getSingleProduct } from "./FetchApi";
 import { cartListProduct } from "../partials/FetchApi";
 
 import { isWishReq, unWishReq, isWish } from "../home/Mixins";
-import { updateQuantity, slideImage, addToCart, cartList } from "./Mixins";
+import { slideImage, cartList } from "./Mixins";
 import { totalCost } from "../partials/Mixins";
 import { formatINR } from "../../../utils/currency";
 
@@ -17,6 +17,7 @@ const apiURL = process.env.REACT_APP_API_URL;
 
 const ProductDetailsSection = (props) => {
   let { id } = useParams();
+  const history = useHistory();
 
   const { data, dispatch } = useContext(ProductDetailsContext);
   const { data: layoutData, dispatch: layoutDispatch } =
@@ -25,9 +26,24 @@ const ProductDetailsSection = (props) => {
   const sProduct = layoutData.singleProductDetail;
   const [pImages, setPimages] = useState(null);
   const [count, setCount] = useState(0); // Slide change state
-
-  const [quantitiy, setQuantitiy] = useState(1); // Increse and decrese quantity state
-  const [, setAlertq] = useState(false); // Alert when quantity greater than stock
+  const [variantId, setVariantId] = useState('');
+  const selectedVariant = sProduct && (sProduct.variants || []).find((v) => v._id === variantId);
+  const [quantitiy, setQuantitiy] = useState(1);
+  const [cartMessage, setCartMessage] = useState('');
+  const available = sProduct ? (selectedVariant ? selectedVariant.stock : (sProduct.variants || []).length ? 0 : sProduct.pQuantity) : 0;
+  const saveCartLine = () => {
+    if (!sProduct || available < quantitiy) { setCartMessage('Select an available size and color with enough stock.'); return false; }
+    const cart = JSON.parse(localStorage.getItem('cart') || '[]');
+    const line = { id: sProduct._id, quantitiy, price: sProduct.pPrice, variantId, variantLabel: selectedVariant ? [selectedVariant.size, selectedVariant.color].filter(Boolean).join(' / ') : '' };
+    const index = cart.findIndex((item) => item.id === line.id && (item.variantId || '') === variantId);
+    if (index >= 0) cart[index] = line; else cart.push(line);
+    localStorage.setItem('cart', JSON.stringify(cart));
+    layoutDispatch({ type: 'inCart', payload: cartList() });
+    layoutDispatch({ type: 'cartTotalCost', payload: totalCost() });
+    fetchCartProduct();
+    setCartMessage('Added to your cart.');
+    return true;
+  };
 
   const [wList, setWlist] = useState(
     JSON.parse(localStorage.getItem("wishList"))
@@ -73,6 +89,15 @@ const ProductDetailsSection = (props) => {
     }
   };
 
+  const buyNow = () => {
+    if (!saveCartLine()) return;
+    if (localStorage.getItem("jwt")) {
+      history.push("/checkout");
+    } else {
+      layoutDispatch({ type: "loginSignupModalToggle", payload: true });
+    }
+  };
+
   if (data.loading) {
     return (
       <div className="col-span-2 md:col-span-3 lg:col-span-4 flex items-center justify-center h-screen">
@@ -99,12 +124,12 @@ const ProductDetailsSection = (props) => {
     <Fragment>
       <Submenu
         value={{
-          categoryId: sProduct.pCategory._id,
+          categoryId: sProduct.pCategory?._id,
           product: sProduct.pName,
-          category: sProduct.pCategory.cName,
+          category: sProduct.pCategory?.cName || "Collection",
         }}
       />
-      <section className="m-4 md:mx-12 md:my-6">
+      <section className="store-container product-detail-main">
         <div className="grid grid-cols-2 md:grid-cols-12">
           <div className="hidden md:block md:col-span-1 md:flex md:flex-col md:space-y-4 md:mr-2">
             <img
@@ -115,7 +140,7 @@ const ProductDetailsSection = (props) => {
                 count === 0 ? "" : "opacity-25"
               } cursor-pointer w-20 h-20 object-cover object-center`}
               src={`${apiURL}/uploads/products/${sProduct.pImages[0]}`}
-              alt="pic"
+              alt={`${sProduct.pName} thumbnail`}
             />
             <img
               onClick={(e) =>
@@ -125,7 +150,7 @@ const ProductDetailsSection = (props) => {
                 count === 1 ? "" : "opacity-25"
               } cursor-pointer w-20 h-20 object-cover object-center`}
               src={`${apiURL}/uploads/products/${sProduct.pImages[1]}`}
-              alt="pic"
+              alt={`${sProduct.pName} thumbnail`}
             />
           </div>
           <div className="col-span-2 md:col-span-7">
@@ -133,12 +158,12 @@ const ProductDetailsSection = (props) => {
               <img
                 className="w-full"
                 src={`${apiURL}/uploads/products/${sProduct.pImages[count]}`}
-                alt="Pic"
+                alt={sProduct.pName}
               />
               <div className="absolute inset-0 flex justify-between items-center mb-4">
                 <svg
                   onClick={(e) =>
-                    slideImage("increase", null, count, setCount, pImages)
+                    slideImage("decrease", null, count, setCount, pImages)
                   }
                   className="flex justify-center  w-12 h-12 text-gray-700 opacity-25 cursor-pointer hover:text-yellow-700 hover:opacity-100"
                   fill="none"
@@ -220,203 +245,18 @@ const ProductDetailsSection = (props) => {
               {sProduct.pDescription}
             </div>
             <div className="my-4 md:my-6">
-              {+quantitiy === +sProduct.pQuantity ? (
-                <span className="text-xs text-red-500">Stock limited</span>
-              ) : (
-                ""
-              )}
-              <div
-                className={`flex justify-between items-center px-4 py-2 border ${
-                  +quantitiy === +sProduct.pQuantity && "border-red-500"
-                }`}
-              >
-                <div
-                  className={`${
-                    quantitiy === sProduct.pQuantity && "text-red-500"
-                  }`}
-                >
-                  Quantity
-                </div>
-                {/* Quantity Button */}
-                {sProduct.pQuantity !== 0 ? (
-                  <Fragment>
-                    {layoutData.inCart == null ||
-                    (layoutData.inCart !== null &&
-                      layoutData.inCart.includes(sProduct._id) === false) ? (
-                      <div className="flex items-center space-x-2">
-                        <span
-                          onClick={(e) =>
-                            updateQuantity(
-                              "decrease",
-                              sProduct.pQuantity,
-                              quantitiy,
-                              setQuantitiy,
-                              setAlertq
-                            )
-                          }
-                        >
-                          <svg
-                            className="w-5 h-5 fill-current cursor-pointer"
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
-                            xmlns="http://www.w3.org/2000/svg"
-                          >
-                            <path
-                              fillRule="evenodd"
-                              d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
-                              clipRule="evenodd"
-                            />
-                          </svg>
-                        </span>
-                        <span className="font-semibold">{quantitiy}</span>
-                        <span
-                          onClick={(e) =>
-                            updateQuantity(
-                              "increase",
-                              sProduct.pQuantity,
-                              quantitiy,
-                              setQuantitiy,
-                              setAlertq
-                            )
-                          }
-                        >
-                          <svg
-                            className="w-5 h-5 fill-current cursor-pointer"
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
-                            xmlns="http://www.w3.org/2000/svg"
-                          >
-                            <path
-                              fillRule="evenodd"
-                              d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-                              clipRule="evenodd"
-                            />
-                          </svg>
-                        </span>
-                      </div>
-                    ) : (
-                      <div className="flex items-center space-x-2">
-                        <span>
-                          <svg
-                            className="w-5 h-5 fill-current cursor-not-allowed"
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
-                            xmlns="http://www.w3.org/2000/svg"
-                          >
-                            <path
-                              fillRule="evenodd"
-                              d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
-                              clipRule="evenodd"
-                            />
-                          </svg>
-                        </span>
-                        <span className="font-semibold">{quantitiy}</span>
-                        <span>
-                          <svg
-                            className="w-5 h-5 fill-current cursor-not-allowed"
-                            fill="currentColor"
-                            viewBox="0 0 20 20"
-                            xmlns="http://www.w3.org/2000/svg"
-                          >
-                            <path
-                              fillRule="evenodd"
-                              d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-                              clipRule="evenodd"
-                            />
-                          </svg>
-                        </span>
-                      </div>
-                    )}
-                  </Fragment>
-                ) : (
-                  <div className="flex items-center space-x-2">
-                    <span>
-                      <svg
-                        className="w-5 h-5 fill-current cursor-not-allowed"
-                        fill="currentColor"
-                        viewBox="0 0 20 20"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
-                    </span>
-                    <span className="font-semibold">{quantitiy}</span>
-                    <span>
-                      <svg
-                        className="w-5 h-5 fill-current cursor-not-allowed"
-                        fill="currentColor"
-                        viewBox="0 0 20 20"
-                        xmlns="http://www.w3.org/2000/svg"
-                      >
-                        <path
-                          fillRule="evenodd"
-                          d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-                          clipRule="evenodd"
-                        />
-                      </svg>
-                    </span>
-                  </div>
-                )}
-                {/* Quantity Button End */}
+              {(sProduct.variants || []).length > 0 && <label className="block mb-4">Size / Color<select className="border p-2 w-full" value={variantId} onChange={(e) => { setVariantId(e.target.value); setQuantitiy(1); setCartMessage(''); }}><option value="">Select a variant</option>{sProduct.variants.map((v) => <option key={v._id} value={v._id} disabled={v.stock < 1}>{[v.size, v.color, v.sku].filter(Boolean).join(' / ')} · {v.stock} available</option>)}</select></label>}
+              <div className="flex justify-between items-center px-4 py-2 border">
+                <label htmlFor="product-quantity">Quantity</label>
+                <input id="product-quantity" type="number" min="1" max={available || 1} value={quantitiy} className="border p-2 w-20" onChange={(e) => setQuantitiy(Math.max(1, Math.min(available || 1, Number(e.target.value) || 1)))} />
               </div>
-              {/* Incart and out of stock button */}
-              {sProduct.pQuantity !== 0 ? (
-                <Fragment>
-                  {layoutData.inCart !== null &&
-                  layoutData.inCart.includes(sProduct._id) === true ? (
-                    <div
-                      style={{ background: "#303031" }}
-                      className={`px-4 py-2 text-white text-center cursor-not-allowed uppercase opacity-75`}
-                    >
-                      In cart
-                    </div>
-                  ) : (
-                    <div
-                      onClick={(e) =>
-                        addToCart(
-                          sProduct._id,
-                          quantitiy,
-                          sProduct.pPrice,
-                          layoutDispatch,
-                          setQuantitiy,
-                          setAlertq,
-                          fetchData,
-                          totalCost
-                        )
-                      }
-                      style={{ background: "#303031" }}
-                      className={`px-4 py-2 text-white text-center cursor-pointer uppercase`}
-                    >
-                      Add to cart
-                    </div>
-                  )}
-                </Fragment>
-              ) : (
-                <Fragment>
-                  {layoutData.inCart !== null &&
-                  layoutData.inCart.includes(sProduct._id) === true ? (
-                    <div
-                      style={{ background: "#303031" }}
-                      className={`px-4 py-2 text-white text-center cursor-not-allowed uppercase opacity-75`}
-                    >
-                      In cart
-                    </div>
-                  ) : (
-                    <div
-                      style={{ background: "#303031" }}
-                      disabled={true}
-                      className="px-4 py-2 text-white opacity-50 cursor-not-allowed text-center uppercase"
-                    >
-                      Out of stock
-                    </div>
-                  )}
-                </Fragment>
-              )}
-              {/* Incart and out of stock button End */}
+              <div className="product-action-row">
+                <button type="button" disabled={!available} onClick={saveCartLine} className="product-action-button product-cart-button" style={{ background: '#303031', opacity: available ? 1 : 0.5 }}>Add to cart</button>
+                <button type="button" disabled={!available} onClick={buyNow} className="product-action-button product-buy-button" style={{ opacity: available ? 1 : 0.5 }}>Buy now</button>
+              </div>
+              {!available && <p>{(sProduct.variants || []).length && !variantId ? 'Choose your size and color above.' : 'Out of stock'}</p>}
+              {cartMessage && <p role="status">{cartMessage}</p>}
+
             </div>
           </div>
         </div>

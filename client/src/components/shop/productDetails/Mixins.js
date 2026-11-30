@@ -37,8 +37,13 @@ export const updateQuantity = (
 };
 
 export const slideImage = (type, active, count, setCount, pImages) => {
-  if (active === count) {
-    return true;
+  if (active !== null && active !== undefined) {
+    setCount(active);
+    return;
+  }
+  if (type === "decrease") {
+    setCount(count === 0 ? pImages.length - 1 : count - 1);
+    return;
   }
   if (type === "increase") {
     if (count === pImages.length - 1) {

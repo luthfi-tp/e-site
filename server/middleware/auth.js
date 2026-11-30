@@ -33,7 +33,20 @@ exports.isAdmin = async (req, res, next) => {
     const userId = req.userDetails && req.userDetails._id;
     const reqUser = userId ? await userModel.findById(userId) : null;
     const allowedEmails = (process.env.ADMIN_EMAILS || "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
-    if (!reqUser || reqUser.userRole !== 1 || !allowedEmails.includes(reqUser.email.toLowerCase())) return res.status(403).json({ error: "Access denied" });
+    const owner = reqUser && reqUser.userRole === 1 && allowedEmails.includes(reqUser.email.toLowerCase());
+    const { permissions, area } = require('../config/commerceRules');
+    if (!owner && (!reqUser || !reqUser.staffRole || !(permissions[reqUser.staffRole] || []).includes(area(req.originalUrl.split('?')[0])))) return res.status(403).json({ error: 'Your staff role does not have access to this page or action' });
+    req.adminUser = reqUser;
+    req.isOwner = Boolean(owner);
+    if (!['GET', 'HEAD'].includes(req.method)) {
+      const send = res.json.bind(res);
+      res.json = (body) => {
+        if (res.statusCode < 400 && !(body && body.error)) {
+          require('../models/commerce').Audit.create({ actor: reqUser._id, actorName: reqUser.name, action: `${req.method} ${req.originalUrl.split('?')[0]}`, target: String(req.params.id || req.body.oId || req.body.pId || req.body.id || ''), summary: 'Admin action completed' }).catch((e) => console.error('Audit write failed', e.message));
+        }
+        return send(body);
+      };
+    }
     next();
   } catch (err) {
     return res.status(403).json({ error: "Access denied" });

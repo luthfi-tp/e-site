@@ -7,6 +7,7 @@ import { filterOrder } from "./Actions";
 const OrderMenu = (props) => {
   const { data, dispatch } = useContext(OrderContext);
   const [dropdown, setDropdown] = useState(false);
+  const [search, setSearch] = useState("");
   return (
     <Fragment>
       <div className="col-span-1 flex items-center">
@@ -111,7 +112,7 @@ const OrderMenu = (props) => {
             </div>
           </div>
           <div>
-            <SearchFilter />
+            <SearchFilter value={search} onChange={(event) => { const value = event.target.value; setSearch(value); const needle = value.trim().toLowerCase(); dispatch({ type: "fetchOrderAndChangeState", payload: !needle ? data.orders : data.orders.filter((order) => `${order.orderCode || ""} ${order._id || ""} ${order.transactionId || ""}`.toLowerCase().includes(needle)) }); }} />
           </div>
         </div>
         {/*<AddCategoryModal/>*/}

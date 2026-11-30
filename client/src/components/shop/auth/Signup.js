@@ -34,7 +34,13 @@ const Signup = (props) => {
         password: data.password,
         cPassword: data.cPassword,
       });
-      if (responseData.error) {
+      if (!responseData) {
+        setData({
+          ...data,
+          loading: false,
+          error: { server: "Unable to reach server. Please try again." },
+        });
+      } else if (responseData.error) {
         setData({
           ...data,
           loading: false,
@@ -56,6 +62,11 @@ const Signup = (props) => {
       }
     } catch (error) {
       console.log(error);
+      setData({
+        ...data,
+        loading: false,
+        error: { server: "Unable to reach server. Please try again." },
+      });
     }
   };
 
@@ -175,6 +186,7 @@ const Signup = (props) => {
         >
           Create an account
         </div>
+        {data.error && data.error.server ? alert(data.error.server, "red") : ""}
       </form>
     </Fragment>
   );

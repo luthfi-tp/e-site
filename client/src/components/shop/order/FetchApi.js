@@ -1,11 +1,12 @@
 import axios from "axios";
 const apiURL = process.env.REACT_APP_API_URL;
 
-export const createRazorpayOrder = async (allProduct, couponCode) => {
+export const createRazorpayOrder = async (allProduct, couponCode, state) => {
   try {
     let res = await axios.post(`${apiURL}/api/razorpay/create-order`, {
       allProduct,
       couponCode,
+      state,
     });
     return res.data;
   } catch (error) {

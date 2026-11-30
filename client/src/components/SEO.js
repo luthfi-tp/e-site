@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
+import axios from 'axios';
 
 const routes = [
   [/^\/$/, "Hayroo | Shop quality products", "Discover featured products, browse categories and shop online with Hayroo."],
@@ -12,6 +13,7 @@ const routes = [
 export default function SEO() {
   const location = useLocation();
   useEffect(() => {
+    let active = true;
     const match = routes.find(([pattern]) => pattern.test(location.pathname));
     const [title, description] = match ? match.slice(1) : ["Hayroo", "Shop online at Hayroo."];
     document.title = title;
@@ -26,6 +28,14 @@ export default function SEO() {
     let robots = document.querySelector('meta[name="robots"]');
     if (!robots) { robots = document.createElement("meta"); robots.name = "robots"; document.head.appendChild(robots); }
     robots.content = location.pathname.startsWith("/admin") || location.pathname.startsWith("/user") ? "noindex,nofollow" : "index,follow";
+    const parts = location.pathname.match(/^\/products\/(category\/)?([a-f0-9]{24})$/i);
+    if (parts) axios.get(`${process.env.REACT_APP_API_URL}/api/commerce/seo/${parts[1] ? 'category' : 'product'}/${parts[2]}`).then(({ data }) => {
+      if (!active) return;
+      const title = data.seoTitle || `${data.pName || data.cName || 'Shop'} | Hayroo`, desc = data.seoDescription || data.pDescription || data.cDescription || description;
+      document.title = title; meta.content = desc;
+      document.querySelector('meta[property="og:title"]').content = title; document.querySelector('meta[property="og:description"]').content = desc;
+    }).catch(() => {});
+    return () => { active = false; };
   }, [location.pathname]);
   return null;
 }

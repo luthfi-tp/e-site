@@ -1,7 +1,7 @@
 import React, { Fragment, useEffect, useContext, useState } from "react";
 import { useHistory } from "react-router-dom";
 import { LayoutContext } from "../layout";
-import { subTotal, quantity, totalCost } from "../partials/Mixins";
+import { totalCost } from "../partials/Mixins";
 
 import { cartListProduct } from "../partials/FetchApi";
 import { fetchData, pay } from "./Action";
@@ -9,6 +9,7 @@ import axios from "axios";
 import { formatINR } from "../../../utils/currency";
 
 const apiURL = process.env.REACT_APP_API_URL;
+const INDIA_STATES = ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry"];
 
 export const CheckoutComponent = (props) => {
   const history = useHistory();
@@ -28,10 +29,15 @@ export const CheckoutComponent = (props) => {
   const [couponDiscount, setCouponDiscount] = useState(0);
   const [appliedCouponCode, setAppliedCouponCode] = useState("");
   const [couponMessage, setCouponMessage] = useState("");
-  const [shipping, setShipping] = useState({ flatDeliveryCharge: 0, freeShippingThreshold: 0 });
   const [savedAddresses, setSavedAddresses] = useState([]);
-  const subtotal = totalCost();
-  const deliveryCharge = shipping.freeShippingThreshold > 0 && subtotal >= shipping.freeShippingThreshold ? 0 : Number(shipping.flatDeliveryCharge || 0);
+  const [pinStatus, setPinStatus] = useState("");
+  const [quote, setQuote] = useState(null), [quoteError, setQuoteError] = useState(''), [options, setOptions] = useState({ codEnabled: false });
+  useEffect(() => { axios.get(`${apiURL}/api/commerce/public`).then((r) => setOptions(r.data)).catch(() => {}); }, []);
+  useEffect(() => {
+    let active = true; setQuote(null); setQuoteError('');
+    const timer = setTimeout(() => axios.post(`${apiURL}/api/commerce/quote`, { items: JSON.parse(localStorage.getItem('cart') || '[]'), state: state.state, couponCode: appliedCouponCode }).then((r) => { if (active) setQuote(r.data); }).catch((e) => { if (active) setQuoteError(e.response?.data?.error || 'Unable to calculate total'); }), 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [state.state, appliedCouponCode]);
   const applyCoupon = async () => {
     try {
       const result = await axios.post(`${apiURL}/api/coupons/validate`, { code: couponCode, subtotal: totalCost() });
@@ -47,7 +53,6 @@ export const CheckoutComponent = (props) => {
 
   useEffect(() => {
     fetchData(cartListProduct, dispatch);
-    axios.get(`${apiURL}/api/shipping`).then((response) => setShipping(response.data)).catch(() => {});
     try {
       const session = JSON.parse(localStorage.getItem("jwt") || "null");
       const userId = session && session.user && session.user._id;
@@ -56,6 +61,33 @@ export const CheckoutComponent = (props) => {
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    const pin = String(state.postalCode || "").replace(/\D/g, "").slice(0, 6);
+    if (pin !== state.postalCode) {
+      setState((previous) => ({ ...previous, postalCode: pin }));
+    }
+    if (pin.length !== 6) {
+      setPinStatus("");
+      return undefined;
+    }
+    let active = true;
+    setPinStatus("Finding location…");
+    fetch(`https://api.postalpincode.in/pincode/${pin}`)
+      .then((response) => response.json())
+      .then((result) => {
+        const office = result && result[0] && result[0].PostOffice && result[0].PostOffice[0];
+        if (!active) return;
+        if (!office) {
+          setPinStatus("PIN code not found");
+          return;
+        }
+        setState((previous) => ({ ...previous, city: office.District || office.Block || previous.city, state: office.State || previous.state }));
+        setPinStatus(`${office.District || office.State} selected`);
+      })
+      .catch(() => active && setPinStatus("Could not identify this PIN code"));
+    return () => { active = false; };
+  }, [state.postalCode]);
 
   if (data.loading) {
     return (
@@ -125,8 +157,8 @@ export const CheckoutComponent = (props) => {
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 py-2">
                 <label className="flex flex-col">City<input value={state.city} onChange={(e) => setState({ ...state, city: e.target.value, error: false })} className="border px-4 py-2 mt-2" placeholder="City" /></label>
-                <label className="flex flex-col">State<input value={state.state} onChange={(e) => setState({ ...state, state: e.target.value, error: false })} className="border px-4 py-2 mt-2" placeholder="State" /></label>
-                <label className="flex flex-col">PIN code<input value={state.postalCode} onChange={(e) => setState({ ...state, postalCode: e.target.value, error: false })} inputMode="numeric" maxLength="6" className="border px-4 py-2 mt-2" placeholder="6 digit PIN" /></label>
+                <label className="flex flex-col">State<select value={state.state} onChange={(e) => setState({ ...state, state: e.target.value, error: false })} className="border px-4 py-2 mt-2 bg-white"><option value="">Select state</option>{INDIA_STATES.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+                <label className="flex flex-col">PIN code<input value={state.postalCode} onChange={(e) => setState({ ...state, postalCode: e.target.value.replace(/\D/g, "").slice(0, 6), error: false })} inputMode="numeric" maxLength="6" className="border px-4 py-2 mt-2" placeholder="6 digit PIN" />{pinStatus && <span className="text-xs text-gray-500 mt-1">{pinStatus}</span>}</label>
               </div>
               <div className="flex flex-col py-2 mb-4">
                 <label htmlFor="phone" className="pb-2">
@@ -148,34 +180,23 @@ export const CheckoutComponent = (props) => {
                   placeholder="+91"
                 />
               </div>
-              <div className="border rounded p-4 mb-4 bg-gray-50 flex items-center justify-between">
-                <div>
-                  <div className="font-semibold text-gray-800">Order summary</div>
-                  <div className="text-xs text-gray-600">Items: {formatINR(subtotal)}</div>
-                  <div className="text-xs text-gray-600">Delivery: {deliveryCharge === 0 ? "Free" : formatINR(deliveryCharge)}</div>
-                  <div className="text-xs text-gray-500">
-                    {shipping.freeShippingThreshold > 0 ? `Free delivery over ${formatINR(shipping.freeShippingThreshold)}` : "Secure checkout with Razorpay"}
-                  </div>
-                </div>
-                <div className="font-bold text-lg text-gray-900">
-                  {formatINR(subtotal + deliveryCharge)}
-                </div>
-              </div>
               <div className="flex gap-2 mb-2">
                 <input className="border px-3 py-2 flex-1" value={couponCode} onChange={(e) => { setCouponCode(e.target.value); setCouponDiscount(0); setAppliedCouponCode(""); setCouponMessage(""); }} placeholder="Coupon code" />
                 <button type="button" onClick={applyCoupon} className="px-4 py-2 bg-gray-200 rounded">Apply</button>
               </div>
               {couponMessage && <div className="text-sm text-gray-600 mb-2">{couponMessage}</div>}
-              {couponDiscount > 0 && <div className="text-sm mb-3">Discount: −{formatINR(couponDiscount)} · Payable: {formatINR(Math.max(0, subtotal - couponDiscount + deliveryCharge))}</div>}
-              <div
+              {couponDiscount > 0 && <div className="text-sm mb-3">Discount: −{formatINR(couponDiscount)}</div>}
+              <div className="border rounded p-4 my-4">{quote ? <><p>Items: {formatINR(quote.subtotal)}</p><p>Discount: −{formatINR(quote.discount)}</p><p>Delivery: {formatINR(quote.shippingCharge)}</p><p>Tax ({quote.tax.rate}%): {formatINR(quote.tax.amount)}</p><strong>Total to pay: {formatINR(quote.totalAmount)}</strong></> : <p role="status">{quoteError || 'Calculating total…'}</p>}</div>
+              {options.codEnabled && <label className="block mb-4">Payment method<select className="border p-3 w-full" value={state.paymentMethod || 'Online'} onChange={(e) => setState({ ...state, paymentMethod: e.target.value })}><option value="Online">Pay online (UPI / card)</option><option value="COD">Cash on delivery</option></select></label>}
+              <button type="button" disabled={!quote}
                 onClick={(e) =>
-                  pay(data, dispatch, state, setState, () => Math.max(0, subtotal - couponDiscount + deliveryCharge), history, deliveryCharge, appliedCouponCode)
+                  quote && pay(data, dispatch, state, setState, () => quote.totalAmount, history, quote.shippingCharge, appliedCouponCode)
                 }
                 className="w-full px-4 py-2 text-center text-white font-semibold cursor-pointer"
                 style={{ background: "#303031" }}
               >
-                Pay now (UPI / Razorpay)
-              </div>
+                {state.paymentMethod === 'COD' ? 'Place cash-on-delivery order' : 'Pay now (UPI / Razorpay)'}
+              </button>
             </div>
           </div>
         </div>
@@ -191,7 +212,9 @@ const CheckoutProducts = ({ products }) => {
     <Fragment>
       <div className="grid grid-cols-2 md:grid-cols-1">
         {products !== null && products.length > 0 ? (
-          products.map((product, index) => {
+          JSON.parse(localStorage.getItem("cart") || "[]").map((line, index) => {
+            const product = products.find((p) => p._id === line.id);
+            if (!product) return <p key={index}>An item is unavailable. Please update your cart.</p>;
             return (
               <div
                 key={index}
@@ -206,15 +229,16 @@ const CheckoutProducts = ({ products }) => {
                   />
                   <div className="text-lg md:ml-6 truncate">
                     {product.pName}
+                    <p className="text-sm text-gray-500">{line.variantLabel || ''}</p>
                   </div>
                   <div className="md:ml-6 font-semibold text-gray-600 text-sm">
                     Price : {formatINR(product.pPrice)}{" "}
                   </div>
                   <div className="md:ml-6 font-semibold text-gray-600 text-sm">
-                    Quantitiy : {quantity(product._id)}
+                    Quantity : {line.quantitiy}
                   </div>
                   <div className="font-semibold text-gray-600 text-sm">
-                    Subtotal : {formatINR(subTotal(product._id, product.pPrice))}
+                    Subtotal : {formatINR(line.quantitiy * product.pPrice)}
                   </div>
                 </div>
               </div>

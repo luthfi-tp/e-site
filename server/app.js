@@ -36,6 +36,7 @@ const customizeRouter = require("./routes/customize");
 const adminRouter = require("./routes/admin");
 const couponsRouter = require("./routes/coupons");
 const shippingRouter = require("./routes/shipping");
+const storefrontRouter = require("./routes/storefront");
 // Import Auth middleware for check user login or not~
 const { loginCheck } = require("./middleware/auth");
 const CreateAllFolder = require("./config/uploadFolderCreateScript");
@@ -61,12 +62,17 @@ mongoose
 app.use(morgan("dev"));
 app.use(cookieParser());
 app.use(cors({
-  origin: ["http://localhost:3000", "http://127.0.0.1:3000"],
+  origin: [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:3001",
+    "http://127.0.0.1:3001",
+  ],
   credentials: true,
 }));
 app.use(express.static("public"));
 app.use(express.urlencoded({ extended: false }));
-app.use(express.json());
+app.use(express.json({ limit: '2mb', verify: (req, res, buffer) => { req.rawBody = buffer; } }));
 
 // Routes
 app.get("/", (req, res) => {
@@ -87,6 +93,11 @@ app.use("/api/customize", customizeRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/coupons", couponsRouter);
 app.use("/api/shipping", shippingRouter);
+app.use("/api/storefront", storefrontRouter);
+app.use('/api/commerce', require('./routes/commerce'));
+app.use('/api/catalog-tools', require('./routes/catalogTools'));
+app.use('/api/integrations', require('./routes/integrations'));
+require('./config/courierSync').start();
 
 // Run Server
 const PORT = process.env.PORT || 8000;
