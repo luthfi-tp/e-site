@@ -120,6 +120,14 @@ const AdminSidebar = (props) => {
           <span className="hover:text-gray-800">Order</span>
         </div>
         <hr className="border-b border-gray-200" />
+        <div
+          onClick={() => history.push("/admin/dashboard/management")}
+          className={`${location.pathname === "/admin/dashboard/management" ? "border-r-4 border-gray-800 bg-gray-100" : ""} hover:bg-gray-200 cursor-pointer flex flex-col items-center justify-center py-6`}
+        >
+          <span className="text-2xl">▦</span>
+          <span className="hover:text-gray-800">Reports &amp; tools</span>
+        </div>
+        <hr className="border-b border-gray-200" />
       </div>
     </Fragment>
   );

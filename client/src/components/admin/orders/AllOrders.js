@@ -3,6 +3,7 @@ import moment from "moment";
 
 import { OrderContext } from "./index";
 import { fetchData, editOrderReq, deleteOrderReq } from "./Actions";
+import { formatINR } from "../../../utils/currency";
 
 const apiURL = process.env.REACT_APP_API_URL;
 
@@ -43,9 +44,10 @@ const AllCategory = (props) => {
             <tr>
               <th className="px-4 py-2 border">Products</th>
               <th className="px-4 py-2 border">Status</th>
-              <th className="px-4 py-2 border">Total</th>
+              <th className="px-4 py-2 border">Total (₹)</th>
+              <th className="px-4 py-2 border">Payment</th>
               <th className="px-4 py-2 border">Transaction Id</th>
-              <th className="px-4 py-2 border">Customer</th>
+              <th className="px-4 py-2 border">Recipient / account</th>
               <th className="px-4 py-2 border">Email</th>
               <th className="px-4 py-2 border">Phone</th>
               <th className="px-4 py-2 border">Address</th>
@@ -70,7 +72,7 @@ const AllCategory = (props) => {
             ) : (
               <tr>
                 <td
-                  colSpan="12"
+                  colSpan="13"
                   className="text-xl text-center font-semibold py-8"
                 >
                   No order found
@@ -110,6 +112,7 @@ const CategoryTable = ({ order, editOrder }) => {
           })}
         </td>
         <td className="hover:bg-gray-200 p-2 text-center cursor-default">
+          {order.status === "Confirmed" && <span className="block text-indigo-700 rounded-full text-center text-xs px-2 font-semibold">Confirmed</span>}
           {order.status === "Not processed" && (
             <span className="block text-red-600 rounded-full text-center text-xs px-2 font-semibold">
               {order.status}
@@ -120,6 +123,7 @@ const CategoryTable = ({ order, editOrder }) => {
               {order.status}
             </span>
           )}
+          {order.status === "Packed" && <span className="block text-purple-700 rounded-full text-center text-xs px-2 font-semibold">Packed</span>}
           {order.status === "Shipped" && (
             <span className="block text-blue-600 rounded-full text-center text-xs px-2 font-semibold">
               {order.status}
@@ -137,17 +141,20 @@ const CategoryTable = ({ order, editOrder }) => {
           )}
         </td>
         <td className="hover:bg-gray-200 p-2 text-center">
-          ${order.amount}.00
+          {formatINR(order.amount)}
+        </td>
+        <td className="hover:bg-gray-200 p-2 text-center">
+          {order.paymentStatus || (order.transactionId ? "Paid" : "Pending")}
         </td>
         <td className="hover:bg-gray-200 p-2 text-center">
           {order.transactionId}
         </td>
-        <td className="hover:bg-gray-200 p-2 text-center">{order.user.name}</td>
+        <td className="hover:bg-gray-200 p-2 text-center">{order.customerName || order.user.name}<div className="text-xs text-gray-500">{order.user.name}</div></td>
         <td className="hover:bg-gray-200 p-2 text-center">
           {order.user.email}
         </td>
         <td className="hover:bg-gray-200 p-2 text-center">{order.phone}</td>
-        <td className="hover:bg-gray-200 p-2 text-center">{order.address}</td>
+        <td className="hover:bg-gray-200 p-2 text-center">{[order.address, order.city, order.state, order.postalCode].filter(Boolean).join(", ")}</td>
         <td className="hover:bg-gray-200 p-2 text-center">
           {moment(order.createdAt).format("lll")}
         </td>

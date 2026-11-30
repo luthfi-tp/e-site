@@ -39,11 +39,12 @@ const AllCategory = (props) => {
   };
 
   /* This method call the editmodal & dispatch category context */
-  const editCategory = (cId, type, des, status) => {
+  const editCategory = (cId, type, des, status, name) => {
     if (type) {
       dispatch({
         type: "editCategoryModalOpen",
         cId: cId,
+        name: name,
         des: des,
         status: status,
       });
@@ -92,8 +93,8 @@ const AllCategory = (props) => {
                 return (
                   <CategoryTable
                     category={item}
-                    editCat={(cId, type, des, status) =>
-                      editCategory(cId, type, des, status)
+                    editCat={(cId, type, des, status, name) =>
+                      editCategory(cId, type, des, status, name)
                     }
                     deleteCat={(cId) => deleteCategoryReq(cId)}
                     key={key}
@@ -166,7 +167,8 @@ const CategoryTable = ({ category, deleteCat, editCat }) => {
                 category._id,
                 true,
                 category.cDescription,
-                category.cStatus
+                category.cStatus,
+                category.cName
               )
             }
             className="cursor-pointer hover:bg-gray-200 rounded-lg p-2 mx-1"

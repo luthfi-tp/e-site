@@ -46,8 +46,13 @@ export const createCategory = async ({
   }
 };
 
-export const editCategory = async (cId, des, status) => {
-  let data = { cId: cId, cDescription: des, cStatus: status };
+export const editCategory = async (cId, name, des, status, image) => {
+  let data = new FormData();
+  data.append("cId", cId);
+  data.append("cName", name);
+  data.append("cDescription", des);
+  data.append("cStatus", status);
+  if (image) data.append("cImage", image);
   try {
     let res = await axios.post(
       `${apiURL}/api/category/edit-category`,

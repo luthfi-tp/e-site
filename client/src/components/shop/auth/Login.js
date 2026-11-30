@@ -18,14 +18,23 @@ const Login = (props) => {
 
   const { enqueueSnackbar } = useSnackbar();
 
-  const formSubmit = async () => {
-    setData({ ...data, loading: true });
+  const formSubmit = async (e) => {
+    if (e) e.preventDefault();
+    const emailInput = document.getElementById("name")?.value || data.email;
+    const passwordInput = document.getElementById("password")?.value || data.password;
+    setData({ ...data, email: emailInput, password: passwordInput, loading: true });
     try {
       let responseData = await loginReq({
-        email: data.email,
-        password: data.password,
+        email: emailInput,
+        password: passwordInput,
       });
-      if (responseData.error) {
+      if (!responseData) {
+        setData({
+          ...data,
+          loading: false,
+          error: "Unable to reach server. Please try again.",
+        });
+      } else if (responseData.error) {
         setData({
           ...data,
           loading: false,
@@ -35,12 +44,16 @@ const Login = (props) => {
       } else if (responseData.token) {
         setData({ email: "", password: "", loading: false, error: false });
         localStorage.setItem("jwt", JSON.stringify(responseData));
-       enqueueSnackbar('Login Completed Successfully..!', { variant: 'success' })
+        enqueueSnackbar('Login Completed Successfully..!', { variant: 'success' })
         window.location.href = "/";
-
       }    
     } catch (error) {
       console.log(error);
+      setData({
+        ...data,
+        loading: false,
+        error: "Login failed. Please try again.",
+      });
     }
   };
 
@@ -54,7 +67,7 @@ const Login = (props) => {
       ) : (
         ""
       )}
-      <form className="space-y-4">
+      <form onSubmit={formSubmit} className="space-y-4">
         <div className="flex flex-col">
           <label htmlFor="name">
             Username or email address
@@ -103,17 +116,17 @@ const Login = (props) => {
               Remember me<span className="text-sm text-gray-600">*</span>
             </label>
           </div>
-          <a className="block text-gray-600" href="/">
+          <a className="block text-gray-600" href="/forgot-password">
             Lost your password?
           </a>
         </div>
-        <div
-          onClick={(e) => formSubmit()}
+        <button
+          type="submit"
           style={{ background: "#303031" }}
-          className="font-medium px-4 py-2 text-white text-center cursor-pointer"
+          className="w-full font-medium px-4 py-2 text-white text-center cursor-pointer"
         >
           Login
-        </div>
+        </button>
       </form>
     </Fragment>
   );

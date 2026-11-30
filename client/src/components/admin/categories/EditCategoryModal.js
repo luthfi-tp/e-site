@@ -6,11 +6,15 @@ const EditCategoryModal = (props) => {
   const { data, dispatch } = useContext(CategoryContext);
 
   const [des, setDes] = useState("");
+  const [name, setName] = useState("");
+  const [image, setImage] = useState(null);
   const [status, setStatus] = useState("");
   const [cId, setCid] = useState("");
 
   useEffect(() => {
     setDes(data.editCategoryModal.des);
+    setName(data.editCategoryModal.name);
+    setImage(null);
     setStatus(data.editCategoryModal.status);
     setCid(data.editCategoryModal.cId);
 
@@ -29,7 +33,7 @@ const EditCategoryModal = (props) => {
 
   const submitForm = async () => {
     dispatch({ type: "loading", payload: true });
-    let edit = await editCategory(cId, des, status);
+    let edit = await editCategory(cId, name, des, status, image);
     if (edit.error) {
       console.log(edit.error);
       dispatch({ type: "loading", payload: false });
@@ -63,7 +67,7 @@ const EditCategoryModal = (props) => {
         <div className="relative bg-white w-11/12 md:w-3/6 shadow-lg flex flex-col items-center space-y-4  overflow-y-auto px-4 py-4 md:px-8">
           <div className="flex items-center justify-between w-full pt-4">
             <span className="text-left font-semibold text-2xl tracking-wider">
-              Add Category
+              Edit Category
             </span>
             {/* Close Modal */}
             <span
@@ -86,6 +90,14 @@ const EditCategoryModal = (props) => {
                 />
               </svg>
             </span>
+          </div>
+          <div className="flex flex-col space-y-1 w-full">
+            <label htmlFor="category-name">Category Name</label>
+            <input id="category-name" className="px-4 py-2 border" value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="flex flex-col space-y-1 w-full">
+            <label htmlFor="category-image">Replace Image (optional, max 5 MB)</label>
+            <input id="category-image" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => setImage(e.target.files[0] || null)} />
           </div>
           <div className="flex flex-col space-y-1 w-full">
             <label htmlFor="description">Category Description</label>
@@ -122,7 +134,7 @@ const EditCategoryModal = (props) => {
               onClick={(e) => submitForm()}
               className="rounded-full bg-gray-800 text-gray-100 text-lg font-medium py-2"
             >
-              Create category
+              Save category
             </button>
           </div>
         </div>

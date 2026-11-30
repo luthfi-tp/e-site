@@ -4,13 +4,13 @@ const userModel = require("../models/users");
 
 exports.loginCheck = (req, res, next) => {
   try {
-    let token = req.headers.token;
+    let token = req.headers.token || req.headers.authorization;
+    if (!token) return res.status(401).json({ error: "You must be logged in" });
     token = token.replace("Bearer ", "");
-    decode = jwt.verify(token, JWT_SECRET);
-    req.userDetails = decode;
+    req.userDetails = jwt.verify(token, JWT_SECRET);
     next();
   } catch (err) {
-    res.json({
+    return res.status(401).json({
       error: "You must be logged in",
     });
   }
@@ -23,20 +23,19 @@ exports.isAuth = (req, res, next) => {
     !req.userDetails._id ||
     loggedInUserId != req.userDetails._id
   ) {
-    res.status(403).json({ error: "You are not authenticate" });
+    return res.status(403).json({ error: "You are not authenticate" });
   }
   next();
 };
 
 exports.isAdmin = async (req, res, next) => {
   try {
-    let reqUser = await userModel.findById(req.body.loggedInUserId);
-    // If user role 0 that's mean not admin it's customer
-    if (reqUser.userRole === 0) {
-      res.status(403).json({ error: "Access denied" });
-    }
+    const userId = req.userDetails && req.userDetails._id;
+    const reqUser = userId ? await userModel.findById(userId) : null;
+    const allowedEmails = (process.env.ADMIN_EMAILS || "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
+    if (!reqUser || reqUser.userRole !== 1 || !allowedEmails.includes(reqUser.email.toLowerCase())) return res.status(403).json({ error: "Access denied" });
     next();
-  } catch {
-    res.status(404);
+  } catch (err) {
+    return res.status(403).json({ error: "Access denied" });
   }
 };

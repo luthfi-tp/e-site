@@ -2,11 +2,41 @@ const { toTitleCase, validateEmail } = require("../config/function");
 const bcrypt = require("bcryptjs");
 const userModel = require("../models/users");
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
+const notifications = require("../config/notifications");
 const { JWT_SECRET } = require("../config/keys");
 
 class Auth {
+  async requestPasswordReset(req, res) {
+    const email = String(req.body.email || "").trim().toLowerCase();
+    if (email) {
+      const user = await userModel.findOne({ email });
+      if (user) {
+        const token = crypto.randomBytes(32).toString("hex");
+        user.passwordResetTokenHash = crypto.createHash("sha256").update(token).digest("hex");
+        user.passwordResetExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
+        await user.save();
+        notifications.sendPasswordReset(user.email, user.name, token);
+      }
+    }
+    return res.json({ message: "If an account matches that email, a reset link will be sent." });
+  }
+
+  async resetPassword(req, res) {
+    const { token, password } = req.body;
+    if (!token || typeof password !== "string" || password.length < 8 || password.length > 255) return res.status(400).json({ error: "Enter a valid reset link and a password of at least 8 characters." });
+    const tokenHash = crypto.createHash("sha256").update(String(token)).digest("hex");
+    const user = await userModel.findOne({ passwordResetTokenHash: tokenHash, passwordResetExpiresAt: { $gt: new Date() } });
+    if (!user) return res.status(400).json({ error: "This reset link is invalid or has expired. Request a new one." });
+    user.password = bcrypt.hashSync(password, 10);
+    user.passwordResetTokenHash = null;
+    user.passwordResetExpiresAt = null;
+    await user.save();
+    return res.json({ success: "Password reset successfully. You can now sign in." });
+  }
+
   async isAdmin(req, res) {
-    let { loggedInUserId } = req.body;
+    let loggedInUserId = req.userDetails && req.userDetails._id;
     try {
       let loggedInUserRole = await userModel.findById(loggedInUserId);
       res.json({ role: loggedInUserRole.userRole });
@@ -17,7 +47,7 @@ class Auth {
 
   async allUser(req, res) {
     try {
-      let allUser = await userModel.find({});
+      let allUser = await userModel.find({}).select("name email phoneNumber userImage verified userRole createdAt updatedAt");
       res.json({ users: allUser });
     } catch {
       res.status(404);
@@ -80,8 +110,11 @@ class Auth {
                 name,
                 email,
                 password,
-                // ========= Here role 1 for admin signup role 0 for customer signup =========
-                userRole: 1, // Field Name change to userRole from role
+                // Only addresses explicitly configured by the owner may register as admins.
+                userRole: (process.env.ADMIN_EMAILS || "")
+                  .split(",")
+                  .map((address) => address.trim().toLowerCase())
+                  .includes(email.toLowerCase()) ? 1 : 0,
               });
               newUser
                 .save()
@@ -127,8 +160,10 @@ class Auth {
       } else {
         const login = await bcrypt.compare(password, data.password);
         if (login) {
+          const allowedAdmins = (process.env.ADMIN_EMAILS || "").split(",").map((address) => address.trim().toLowerCase()).filter(Boolean);
+          const role = data.userRole === 1 && allowedAdmins.includes(data.email.toLowerCase()) ? 1 : 0;
           const token = jwt.sign(
-            { _id: data._id, role: data.userRole },
+            { _id: data._id, role },
             JWT_SECRET
           );
           const encode = jwt.verify(token, JWT_SECRET);

@@ -54,6 +54,7 @@ export const updatePersonalInformationAction = async (dispatch, fData) => {
     uId: fData.id,
     name: fData.name,
     phoneNumber: fData.phone,
+    addresses: fData.addresses || [],
   };
   dispatch({ type: "loading", payload: true });
   try {

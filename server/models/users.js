@@ -37,8 +37,22 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: null,
     },
+    passwordResetTokenHash: { type: String, default: null },
+    passwordResetExpiresAt: { type: Date, default: null },
     history: {
       type: Array,
+      default: [],
+    },
+    addresses: {
+      type: [{
+        label: { type: String, default: "Home" },
+        name: String,
+        phone: String,
+        address: String,
+        city: String,
+        state: String,
+        postalCode: String,
+      }],
       default: [],
     },
   },

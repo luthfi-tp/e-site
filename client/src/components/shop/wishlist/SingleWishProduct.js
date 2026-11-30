@@ -1,6 +1,7 @@
 import React, { Fragment, useEffect, useState } from "react";
 import { useHistory } from "react-router-dom";
 import { wishListProducts } from "./FetchApi";
+import { formatINR } from "../../../utils/currency";
 const apiURL = process.env.REACT_APP_API_URL;
 
 const Product = () => {
@@ -65,7 +66,7 @@ const Product = () => {
                 </div>
                 <div className="md:w-1/2 md:flex md:items-center md:justify-around">
                   <div className="font-semibold text-gray-600">
-                    ${product.pPrice}.00
+                    {formatINR(product.pPrice)}
                   </div>
                   {product.pQuantity > 0 ? (
                     <div className="text-green-500 my-1 md:my-0">In Stock</div>

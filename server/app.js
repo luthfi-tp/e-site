@@ -29,9 +29,13 @@ const authRouter = require("./routes/auth");
 const categoryRouter = require("./routes/categories");
 const productRouter = require("./routes/products");
 const brainTreeRouter = require("./routes/braintree");
+const razorpayRouter = require("./routes/razorpay");
 const orderRouter = require("./routes/orders");
 const usersRouter = require("./routes/users");
 const customizeRouter = require("./routes/customize");
+const adminRouter = require("./routes/admin");
+const couponsRouter = require("./routes/coupons");
+const shippingRouter = require("./routes/shipping");
 // Import Auth middleware for check user login or not~
 const { loginCheck } = require("./middleware/auth");
 const CreateAllFolder = require("./config/uploadFolderCreateScript");
@@ -56,7 +60,10 @@ mongoose
 // Middleware
 app.use(morgan("dev"));
 app.use(cookieParser());
-app.use(cors());
+app.use(cors({
+  origin: ["http://localhost:3000", "http://127.0.0.1:3000"],
+  credentials: true,
+}));
 app.use(express.static("public"));
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
@@ -74,8 +81,12 @@ app.use("/api/user", usersRouter);
 app.use("/api/category", categoryRouter);
 app.use("/api/product", productRouter);
 app.use("/api", brainTreeRouter);
+app.use("/api", razorpayRouter);
 app.use("/api/order", orderRouter);
 app.use("/api/customize", customizeRouter);
+app.use("/api/admin", adminRouter);
+app.use("/api/coupons", couponsRouter);
+app.use("/api/shipping", shippingRouter);
 
 // Run Server
 const PORT = process.env.PORT || 8000;

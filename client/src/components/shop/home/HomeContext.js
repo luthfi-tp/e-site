@@ -3,6 +3,7 @@ export const homeState = {
   filterListDropdown: false,
   searchDropdown: false,
   products: null,
+  allProducts: null,
   loading: false,
   sliderImages: [],
 };
@@ -34,22 +35,22 @@ export const homeReducer = (state, action) => {
       return {
         ...state,
         products: action.payload,
+        allProducts: action.payload,
       };
     case "searchHandleInReducer":
       return {
         ...state,
-        products:
-          action.productArray &&
-          action.productArray.filter((item) => {
-            if (
-              item.pName.toUpperCase().indexOf(action.payload.toUpperCase()) !==
-              -1
-            ) {
-              return item;
-            }
-            return null;
-          }),
+        products: (state.allProducts || []).filter((item) =>
+          `${item.pName || ""} ${item.pDescription || ""}`.toLowerCase().includes(String(action.payload || "").toLowerCase())
+        ),
       };
+    case "sortProducts": {
+      const products = [...(action.payload === "featured" ? (state.allProducts || state.products || []) : (state.products || []))];
+      if (action.payload === "price-low") products.sort((a, b) => Number(a.pPrice) - Number(b.pPrice));
+      if (action.payload === "price-high") products.sort((a, b) => Number(b.pPrice) - Number(a.pPrice));
+      if (action.payload === "name") products.sort((a, b) => String(a.pName).localeCompare(String(b.pName)));
+      return { ...state, products };
+    }
     case "loading":
       return {
         ...state,

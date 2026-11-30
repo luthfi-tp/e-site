@@ -1,6 +1,7 @@
 const productModel = require("../models/products");
 const fs = require("fs");
 const path = require("path");
+const userModel = require("../models/users");
 
 class Product {
   // Delete Image from uploads -> products folder
@@ -193,6 +194,7 @@ class Product {
           .populate("pCategory", "cName")
           .populate("pRatingsReviews.user", "name email userImage");
         if (singleProduct) {
+          singleProduct.pRatingsReviews = singleProduct.pRatingsReviews.filter((review) => !review.moderationStatus || review.moderationStatus === "Approved");
           return res.json({ Product: singleProduct });
         }
       } catch (err) {
@@ -276,6 +278,7 @@ class Product {
 
   async postAddReview(req, res) {
     let { pId, uId, rating, review } = req.body;
+    if (!req.userDetails || String(req.userDetails._id) !== String(uId)) return res.status(403).json({ error: "Review account does not match login" });
     if (!pId || !rating || !review || !uId) {
       return res.json({ error: "All filled must be required" });
     } else {
@@ -292,6 +295,7 @@ class Product {
                     review: review,
                     user: uId,
                     rating: rating,
+                    moderationStatus: "Pending",
                   },
                 },
               });
@@ -310,7 +314,7 @@ class Product {
         try {
           let newRatingReview = productModel.findByIdAndUpdate(pId, {
             $push: {
-              pRatingsReviews: { review: review, user: uId, rating: rating },
+              pRatingsReviews: { review: review, user: uId, rating: rating, moderationStatus: "Pending" },
             },
           });
           newRatingReview.exec((err, result) => {
@@ -328,10 +332,15 @@ class Product {
 
   async deleteReview(req, res) {
     let { rId, pId } = req.body;
-    if (!rId) {
+    if (!rId || !pId) {
       return res.json({ message: "All filled must be required" });
     } else {
       try {
+        const product = await productModel.findById(pId);
+        const review = product && product.pRatingsReviews.id(rId);
+        const reviewerId = review && review.user && review.user.toString();
+        const adminUser = req.userDetails && await userModel.findById(req.userDetails._id);
+        if (!review || (reviewerId !== String(req.userDetails._id) && (!adminUser || adminUser.userRole !== 1))) return res.status(403).json({ error: "Access denied" });
         let reviewDelete = productModel.findByIdAndUpdate(pId, {
           $pull: { pRatingsReviews: { _id: rId } },
         });

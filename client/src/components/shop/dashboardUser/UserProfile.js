@@ -12,6 +12,7 @@ const ProfileComponent = () => {
     name: "",
     email: "",
     phone: "",
+    addresses: [],
     success: false,
   });
 
@@ -22,6 +23,7 @@ const ProfileComponent = () => {
       name: userDetails.name,
       email: userDetails.email,
       phone: userDetails.phoneNumber,
+      addresses: userDetails.addresses || [],
     });
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -76,6 +78,17 @@ const ProfileComponent = () => {
                 id="name"
                 className="border px-4 py-2 w-full focus:outline-none"
               />
+            </div>
+            <div className="border-t pt-4">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-semibold">Saved delivery addresses</h3>
+                <button type="button" className="text-sm px-3 py-2 bg-gray-100 rounded" onClick={() => setFdata({ ...fData, addresses: [...(fData.addresses || []), { label: "Home", name: fData.name, phone: fData.phone, address: "", city: "", state: "", postalCode: "" }] })}>Add address</button>
+              </div>
+              {(fData.addresses || []).map((address, index) => <div key={index} className="border rounded p-3 mb-3 grid md:grid-cols-2 gap-2">
+                {[['label','Label'],['name','Recipient name'],['phone','Phone'],['address','Street address'],['city','City'],['state','State'],['postalCode','PIN code']].map(([key, label]) => <label className="text-sm" key={key}>{label}<input className="block w-full border p-2 mt-1" maxLength={key === 'postalCode' ? 6 : undefined} value={address[key] || ""} onChange={(e) => setFdata({ ...fData, addresses: fData.addresses.map((item, i) => i === index ? { ...item, [key]: e.target.value } : item) })} /></label>)}
+                <button type="button" className="text-sm text-red-700 text-left" onClick={() => setFdata({ ...fData, addresses: fData.addresses.filter((_, i) => i !== index) })}>Remove address</button>
+              </div>)}
+              {!(fData.addresses || []).length && <p className="text-sm text-gray-500">Save an address here to select it at checkout.</p>}
             </div>
             <div className="flex flex-col space-y-2">
               <label htmlFor="email">Email</label>

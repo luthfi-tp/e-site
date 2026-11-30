@@ -91,12 +91,14 @@ const UpdateOrderModal = (props) => {
               className="px-4 py-2 border focus:outline-none"
               id="status"
             >
+              <option name="status" value="Confirmed">Confirmed</option>
               <option name="status" value="Not processed">
                 Not processed
               </option>
               <option name="status" value="Processing">
                 Processing
               </option>
+              <option name="status" value="Packed">Packed</option>
               <option name="status" value="Shipped">
                 Shipped
               </option>
@@ -114,7 +116,7 @@ const UpdateOrderModal = (props) => {
               onClick={(e) => submitForm()}
               className="rounded-full bg-gray-800 text-gray-100 text-lg font-medium py-2"
             >
-              Update category
+              Save order status
             </button>
           </div>
         </div>

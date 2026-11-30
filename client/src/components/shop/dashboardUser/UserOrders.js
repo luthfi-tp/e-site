@@ -2,6 +2,7 @@ import React, { Fragment, useEffect, useContext } from "react";
 import moment from "moment";
 import { fetchOrderByUser } from "./Action";
 import Layout, { DashboardUserContext } from "./Layout";
+import { formatINR } from "../../../utils/currency";
 
 const apiURL = process.env.REACT_APP_API_URL;
 
@@ -12,7 +13,7 @@ const TableHeader = () => {
         <tr>
           <th className="px-4 py-2 border">Products</th>
           <th className="px-4 py-2 border">Status</th>
-          <th className="px-4 py-2 border">Total</th>
+          <th className="px-4 py-2 border">Total (₹)</th>
           <th className="px-4 py-2 border">Phone</th>
           <th className="px-4 py-2 border">Address</th>
           <th className="px-4 py-2 border">Transaction Id</th>
@@ -49,11 +50,13 @@ const TableBody = ({ order }) => {
               {order.status}
             </span>
           )}
+          {order.status === "Confirmed" && <span className="block text-indigo-700 rounded-full text-center text-xs px-2 font-semibold">{order.status}</span>}
           {order.status === "Processing" && (
             <span className="block text-yellow-600 rounded-full text-center text-xs px-2 font-semibold">
               {order.status}
             </span>
           )}
+          {order.status === "Packed" && <span className="block text-purple-700 rounded-full text-center text-xs px-2 font-semibold">{order.status}</span>}
           {order.status === "Shipped" && (
             <span className="block text-blue-600 rounded-full text-center text-xs px-2 font-semibold">
               {order.status}
@@ -69,12 +72,20 @@ const TableBody = ({ order }) => {
               {order.status}
             </span>
           )}
+          <div className="mt-2 text-left min-w-[150px]" aria-label="Order tracking progress">
+            {["Confirmed", "Processing", "Packed", "Shipped", "Delivered"].map((step) => {
+              const steps = ["Confirmed", "Processing", "Packed", "Shipped", "Delivered"];
+              const current = steps.indexOf(order.status);
+              const complete = current >= 0 && steps.indexOf(step) <= current;
+              return <div key={step} className={`text-xs py-0.5 ${complete ? "text-green-700 font-semibold" : "text-gray-400"}`}>{complete ? "✓" : "○"} {step}</div>;
+            })}
+          </div>
         </td>
         <td className="hover:bg-gray-200 p-2 text-center">
-          ${order.amount}.00
+          {formatINR(order.amount)}
         </td>
         <td className="hover:bg-gray-200 p-2 text-center">{order.phone}</td>
-        <td className="hover:bg-gray-200 p-2 text-center">{order.address}</td>
+        <td className="hover:bg-gray-200 p-2 text-center">{order.customerName && <div>{order.customerName}</div>}{[order.address, order.city, order.state, order.postalCode].filter(Boolean).join(", ")}{order.shippingCharge > 0 && <div className="text-xs text-gray-500">Delivery ₹{order.shippingCharge}</div>}</td>
         <td className="hover:bg-gray-200 p-2 text-center">
           {order.transactionId}
         </td>

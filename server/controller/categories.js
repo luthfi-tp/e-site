@@ -1,6 +1,9 @@
 const { toTitleCase } = require("../config/function");
 const categoryModel = require("../models/categories");
 const fs = require("fs");
+const path = require("path");
+
+const categoryImagePath = (filename) => path.join(__dirname, "../public/uploads/categories", path.basename(filename || ""));
 
 class Category {
   async getAllCategory(req, res) {
@@ -16,8 +19,8 @@ class Category {
 
   async postAddCategory(req, res) {
     let { cName, cDescription, cStatus } = req.body;
-    let cImage = req.file.filename;
-    const filePath = `../server/public/uploads/categories/${cImage}`;
+    let cImage = req.file && req.file.filename;
+    const filePath = categoryImagePath(cImage);
 
     if (!cName || !cDescription || !cStatus || !cImage) {
       fs.unlink(filePath, (err) => {
@@ -57,18 +60,20 @@ class Category {
   }
 
   async postEditCategory(req, res) {
-    let { cId, cDescription, cStatus } = req.body;
+    let { cId, cName, cDescription, cStatus } = req.body;
     if (!cId || !cDescription || !cStatus) {
       return res.json({ error: "All filled must be required" });
     }
     try {
-      let editCategory = categoryModel.findByIdAndUpdate(cId, {
-        cDescription,
-        cStatus,
-        updatedAt: Date.now(),
-      });
+      const current = await categoryModel.findById(cId);
+      if (!current) return res.status(404).json({ error: "Category not found" });
+      const update = { cDescription, cStatus, updatedAt: Date.now() };
+      if (cName) update.cName = toTitleCase(cName);
+      if (req.file) update.cImage = req.file.filename;
+      let editCategory = categoryModel.findByIdAndUpdate(cId, update, { new: true, runValidators: true });
       let edit = await editCategory.exec();
       if (edit) {
+        if (req.file && current.cImage) fs.unlink(categoryImagePath(current.cImage), () => {});
         return res.json({ success: "Category edit successfully" });
       }
     } catch (err) {
@@ -83,7 +88,7 @@ class Category {
     } else {
       try {
         let deletedCategoryFile = await categoryModel.findById(cId);
-        const filePath = `../server/public/uploads/categories/${deletedCategoryFile.cImage}`;
+        const filePath = categoryImagePath(deletedCategoryFile.cImage);
 
         let deleteCategory = await categoryModel.findByIdAndDelete(cId);
         if (deleteCategory) {

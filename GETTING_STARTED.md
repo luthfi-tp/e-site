@@ -2,6 +2,8 @@
 
 Welcome to **Hayroo**, a full-stack MERN (MongoDB, Express.js, React, Node.js) e-commerce web application with admin controls and Braintree payment processing.
 
+Store prices, coupon amounts, shipping charges and Razorpay checkout are denominated in Indian rupees (INR). Enter product prices in rupees in the admin product form.
+
 ---
 
 ## 📌 Architecture & Tech Stack
@@ -37,6 +39,11 @@ brew services start mongodb/brew/mongodb-community
 
 ## ⚙️ Environment Configuration
 
+### Admin account allowlist
+Public signup now creates customer accounts by default. To allow a specific address to register as an admin, add `ADMIN_EMAILS=admin@example.com,owner@example.com` to `server/.env` (comma-separated, case-insensitive) and restart the backend. Existing accounts need both `userRole: 1` in MongoDB and an address on this allowlist; only those accounts can use admin APIs. Keep this allowlist private and do not commit real credentials.
+
+Product, category, and storefront image uploads accept PNG, JPG, WEBP, or GIF files up to 5 MB each. Product uploads are capped at two images per request.
+
 Both the `server` and `client` require `.env` files in their respective folders.
 
 ### 1. Backend: `server/.env`
@@ -56,8 +63,31 @@ BRAINTREE_PRIVATE_KEY=e6f226166da99d874f00008f0bba14fe
 Located at `client/.env`:
 ```ini
 REACT_APP_API_URL=http://localhost:8000
+REACT_APP_RAZORPAY_KEY_ID=your_razorpay_key_id
 ```
 Points the React app to the backend Express server.
+
+For Razorpay checkout, set `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` in `server/.env`, and use the matching public key as `REACT_APP_RAZORPAY_KEY_ID` in `client/.env`. Use test-mode credentials during local development. Restart both servers after changing environment variables.
+
+Password reset uses the same Resend email setup below and links back to the frontend. Set `FRONTEND_URL` to the public storefront origin in production (for example, `https://shop.example.com`). Reset links expire after 30 minutes and are single use.
+
+### Delivery and customer notifications
+
+Checkout collects the recipient name, phone number, street address, city, state and six-digit PIN code. Admins can edit the flat delivery charge and free-shipping threshold from **Admin → Store management → Delivery**. A threshold of `0` disables free shipping. Paid orders appear under the customer's **Orders** page with the latest status and a progress tracker; admins update statuses from **Admin → Orders**.
+
+Email and SMS are optional and are sent only after the corresponding provider values are configured. Add these to `server/.env` to enable Resend email:
+```ini
+RESEND_API_KEY=your_resend_api_key
+NOTIFICATION_FROM_EMAIL=Hayroo <orders@your-verified-domain.example>
+```
+For Twilio SMS notifications, configure either a sending number or messaging service:
+```ini
+TWILIO_ACCOUNT_SID=your_account_sid
+TWILIO_AUTH_TOKEN=your_auth_token
+TWILIO_FROM_NUMBER=+10000000000
+# Or use TWILIO_MESSAGING_SERVICE_SID instead of TWILIO_FROM_NUMBER
+```
+The sender must be verified/configured with the provider, and customer phone numbers should be stored in international format for SMS delivery. Provider accounts, SMS/OTP usage and messaging charges are managed and paid by the client. The current integration sends order confirmation and order-status notifications; it does not issue login or checkout OTP codes.
 
 ---
 
@@ -121,13 +151,12 @@ In `server/models/users.js` and `server/controller/auth.js`:
 * `userRole: 0` → Regular Customer
 * `userRole: 1` → Admin
 
-> [!IMPORTANT]
-> By default in this repository (`server/controller/auth.js`, line 84), **every new user who registers is assigned `userRole: 1` (Admin)**.
+New signups are customers by default. Only addresses in the backend `ADMIN_EMAILS` allowlist receive `userRole: 1`; see the configuration section above. Admin API operations check the signed-in user's role on the server.
 
 ### Accessing the Admin Panel:
 1. Open [http://localhost:3000](http://localhost:3000).
 2. Click the **User / Profile icon** in the top right.
-3. Click **Create an account** (Sign up) and register with:
+3. For an admin account, register using an email listed in `ADMIN_EMAILS` and create an account with:
    * **Name**: 3 to 25 characters
    * **Email**: Valid email
    * **Password**: Minimum 8 characters

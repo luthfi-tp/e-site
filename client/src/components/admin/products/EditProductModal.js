@@ -164,7 +164,7 @@ const EditProductModal = (props) => {
                 />
               </div>
               <div className="w-1/2 flex flex-col space-y-1 space-x-1">
-                <label htmlFor="price">Product Price *</label>
+                <label htmlFor="price">Product Price (₹) *</label>
                 <input
                   value={editformData.pPrice}
                   onChange={(e) =>

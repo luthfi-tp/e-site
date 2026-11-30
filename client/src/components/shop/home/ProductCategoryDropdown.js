@@ -108,8 +108,8 @@ const FilterList = () => {
         <div className="flex justify-between items-center">
           <div className="flex flex-col space-y-2  w-2/3 lg:w-2/4">
             <label htmlFor="points" className="text-sm">
-              Price (between 0 and 10$):{" "}
-              <span className="font-semibold text-yellow-700">{range}.00$</span>{" "}
+              Maximum price: {" "}
+              <span className="font-semibold text-yellow-700">₹{Number(range).toLocaleString("en-IN")}</span>{" "}
             </label>
             <input
               value={range}
@@ -147,37 +147,18 @@ const FilterList = () => {
 const Search = () => {
   const { data, dispatch } = useContext(HomeContext);
   const [search, setSearch] = useState("");
-  const [productArray, setPa] = useState(null);
 
   const searchHandle = (e) => {
     setSearch(e.target.value);
-    fetchData();
     dispatch({
       type: "searchHandleInReducer",
       payload: e.target.value,
-      productArray: productArray,
     });
-  };
-
-  const fetchData = async () => {
-    dispatch({ type: "loading", payload: true });
-    try {
-      setTimeout(async () => {
-        let responseData = await getAllProduct();
-        if (responseData && responseData.Products) {
-          setPa(responseData.Products);
-          dispatch({ type: "loading", payload: false });
-        }
-      }, 700);
-    } catch (error) {
-      console.log(error);
-    }
   };
 
   const closeSearchBar = () => {
     dispatch({ type: "searchDropdown", payload: !data.searchDropdown });
-    fetchData();
-    dispatch({ type: "setProducts", payload: productArray });
+    dispatch({ type: "setProducts", payload: data.allProducts || [] });
     setSearch("");
   };
 

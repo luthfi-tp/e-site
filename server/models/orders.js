@@ -26,21 +26,29 @@ const orderSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    customerName: { type: String, default: "" },
+    city: { type: String, default: "" },
+    state: { type: String, default: "" },
+    postalCode: { type: String, default: "" },
+    shippingCharge: { type: Number, default: 0 },
     phone: {
-      type: Number,
+      type: String,
       required: true,
     },
     status: {
       type: String,
-      default: "Not processed",
+      default: "Confirmed",
       enum: [
+        "Confirmed",
         "Not processed",
         "Processing",
+        "Packed",
         "Shipped",
         "Delivered",
         "Cancelled",
       ],
     },
+    paymentStatus: { type: String, enum: ["Pending", "Paid", "Failed", "Refunded"], default: "Paid" },
   },
   { timestamps: true }
 );

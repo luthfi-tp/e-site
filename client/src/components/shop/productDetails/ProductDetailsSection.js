@@ -11,6 +11,7 @@ import { cartListProduct } from "../partials/FetchApi";
 import { isWishReq, unWishReq, isWish } from "../home/Mixins";
 import { updateQuantity, slideImage, addToCart, cartList } from "./Mixins";
 import { totalCost } from "../partials/Mixins";
+import { formatINR } from "../../../utils/currency";
 
 const apiURL = process.env.REACT_APP_API_URL;
 
@@ -177,7 +178,7 @@ const ProductDetailsSection = (props) => {
               <div className="text-2xl tracking-wider">{sProduct.pName}</div>
               <div className="flex justify-between items-center">
                 <span className="text-xl tracking-wider text-yellow-700">
-                  ${sProduct.pPrice}.00
+                  {formatINR(sProduct.pPrice)}
                 </span>
                 <span>
                   <svg

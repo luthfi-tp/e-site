@@ -40,6 +40,7 @@ const productSchema = new mongoose.Schema(
         review: String,
         user: { type: ObjectId, ref: "users" },
         rating: String,
+        moderationStatus: { type: String, enum: ["Pending", "Approved", "Hidden"], default: "Approved" },
         createdAt: {
           type: Date,
           default: Date.now(),

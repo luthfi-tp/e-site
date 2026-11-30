@@ -5,6 +5,7 @@ import { cartListProduct } from "./FetchApi";
 import { isAuthenticate } from "../auth/fetchApi";
 import { cartList } from "../productDetails/Mixins";
 import { subTotal, quantity, totalCost } from "./Mixins";
+import { formatINR } from "../../../utils/currency";
 
 const apiURL = process.env.REACT_APP_API_URL;
 
@@ -122,7 +123,7 @@ const CartModal = () => {
                               <span className="text-sm text-gray-400">
                                 Subtotoal :
                               </span>{" "}
-                              ${subTotal(item._id, item.pPrice)}.00
+                              {formatINR(subTotal(item._id, item.pPrice))}
                             </div>{" "}
                             {/* SUbtotal Count */}
                           </div>
@@ -175,7 +176,7 @@ const CartModal = () => {
                       cartModalOpen();
                     }}
                   >
-                    Checkout ${data.cartTotalCost}.00
+                    Checkout {formatINR(data.cartTotalCost)}
                   </div>
                 ) : (
                   <div
@@ -193,7 +194,7 @@ const CartModal = () => {
                       });
                     }}
                   >
-                    Checkout ${data.cartTotalCost}.00
+                    Checkout {formatINR(data.cartTotalCost)}
                   </div>
                 )}
               </Fragment>

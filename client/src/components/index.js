@@ -10,18 +10,23 @@ import {
   ProductByCategory,
   CheckoutPage,
 } from "./shop";
-import { DashboardAdmin, Categories, Products, Orders } from "./admin";
+import { DashboardAdmin, Categories, Products, Orders, Management } from "./admin";
 import { UserProfile, UserOrders, SettingUser } from "./shop/dashboardUser";
 
 import { BrowserRouter as Router, Switch, Route } from "react-router-dom";
+import SEO from "./SEO";
+import PasswordReset from "./shop/auth/PasswordReset";
 
 /* Routing All page will be here */
 const Routes = (props) => {
   return (
     <Router>
+      <SEO />
       <Switch>
         {/* Shop & Public Routes */}
         <Route exact path="/" component={Home} />
+        <Route exact path="/forgot-password" component={PasswordReset} />
+        <Route exact path="/reset-password" component={PasswordReset} />
         <Route exact path="/wish-list" component={WishList} />
         <Route exact path="/products/:id" component={ProductDetails} />
         <Route
@@ -56,6 +61,11 @@ const Routes = (props) => {
           exact={true}
           path="/admin/dashboard/orders"
           component={Orders}
+        />
+        <AdminProtectedRoute
+          exact={true}
+          path="/admin/dashboard/management"
+          component={Management}
         />
         {/* Admin Routes End */}
 
