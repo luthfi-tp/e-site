@@ -41,6 +41,7 @@ const orderSchema = new mongoose.Schema(
     refunds: [{ reference: String, providerId: String, amount: Number, status: String, reason: String, at: { type: Date, default: Date.now } }],
     paymentHistory: [{ at: { type: Date, default: Date.now }, status: String, note: String, amount: Number }],
     checkoutKey: { type: String, unique: true, sparse: true },
+    sessionId: String,
     shipment: { courier: String, trackingNumber: String, trackingUrl: String },
     deliveryAttempts: [{ at: { type: Date, default: Date.now }, note: String }],
     shipmentEvents: [{ eventId: String, at: { type: Date, default: Date.now }, status: String, note: String }],

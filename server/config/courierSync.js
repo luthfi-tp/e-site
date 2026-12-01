@@ -1,6 +1,7 @@
 const Order = require('../models/orders');
 
 exports.sync = async (order) => {
+  if (!(await require('./features').load()).features.courierSync) throw new Error('Courier updates are not enabled for this shop');
   if (!process.env.SHIPROCKET_TOKEN) throw new Error('Shiprocket needs setup in Connections');
   if (!order?.shipment?.trackingNumber) throw new Error('Save a shipment tracking number first');
   const response = await fetch(`https://apiv2.shiprocket.in/v1/external/courier/track/awb/${encodeURIComponent(order.shipment.trackingNumber)}`, { headers: { Authorization: `Bearer ${process.env.SHIPROCKET_TOKEN}` }, signal: AbortSignal.timeout(15000) });
@@ -24,8 +25,8 @@ exports.start = () => {
     if (running) return;
     running = true;
     try {
-      const orders = await Order.find({ status: { $nin: ['Delivered', 'Cancelled'] }, 'shipment.courier': /^shiprocket$/i, 'shipment.trackingNumber': { $exists: true, $ne: '' } }).sort({ updatedAt: 1 }).limit(100);
-      for (const order of orders) {
+      const orders = await Order.find({ status: { $nin: ['Delivered', 'Cancelled'] }, 'shipment.courier': /^shiprocket$/i, 'shipment.trackingNumber': { $exists: true, $ne: '' } }).sort({ _id: 1 }).cursor();
+      for await (const order of orders) {
         try { await exports.sync(order); } catch (e) { console.error('Courier refresh failed for order', order.orderCode || order._id, e.message); }
       }
     } catch (e) { console.error('Courier refresh unavailable:', e.message); }

@@ -4,15 +4,16 @@ import DashboardCard from "./DashboardCard";
 import Customize from "./Customize";
 import { dashboardState, dashboardReducer } from "./DashboardContext";
 import TodaySell from "./TodaySell";
+import { Feature } from '../../FeatureAccess';
 
 export const DashboardContext = createContext();
 
 const DashboardComponent = () => {
   return (
     <Fragment>
-      <DashboardCard />
-      <Customize />
-      <TodaySell />
+      <Feature name="reports"><DashboardCard /></Feature>
+      <Feature name="storefront"><Customize /></Feature>
+      <Feature name="orders"><TodaySell /></Feature>
     </Fragment>
   );
 };

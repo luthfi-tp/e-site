@@ -73,7 +73,7 @@ export const pay = async (
       const session = JSON.parse(localStorage.getItem('jwt') || '{}');
       const quote = await axios.post(`${process.env.REACT_APP_API_URL}/api/commerce/quote`, { items: cart, couponCode, state: state.state });
       let key = sessionStorage.getItem('hayroo-cod-key'); if (!key) { key = window.crypto.randomUUID(); sessionStorage.setItem('hayroo-cod-key', key); }
-      const response = await axios.post(`${process.env.REACT_APP_API_URL}/api/order/create-order`, { ...state, allProduct: cart, user: session.user?._id, amount: quote.data.totalAmount, couponCode, paymentMethod: 'COD', checkoutKey: key });
+      const response = await axios.post(`${process.env.REACT_APP_API_URL}/api/order/create-order`, { ...state, allProduct: cart, user: session.user?._id, amount: quote.data.totalAmount, couponCode, paymentMethod: 'COD', checkoutKey: key, sessionId: sessionStorage.getItem('hayroo-session') });
       if (!response.data.success) throw new Error(response.data.error || response.data.message || 'Unable to place order');
       localStorage.setItem('cart', '[]'); sessionStorage.removeItem('hayroo-cod-key');
       dispatch({ type: 'cartProduct', payload: null }); dispatch({ type: 'cartTotalCost', payload: 0 }); dispatch({ type: 'inCart', payload: [] });
@@ -177,6 +177,7 @@ export const pay = async (
         const orderData = {
           allProduct: JSON.parse(localStorage.getItem("cart")),
           user: user._id,
+          sessionId: sessionStorage.getItem('hayroo-session'),
           amount: amount,
           transactionId: response.razorpay_payment_id,
           address: state.address,
