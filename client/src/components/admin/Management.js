@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import AdminLayout from "./layout";
 import Operations from './Operations';
+import { useFeatures } from '../FeatureAccess';
 
 const apiURL = process.env.REACT_APP_API_URL;
 const panel = "bg-white shadow-lg p-4 md:p-6";
@@ -15,6 +16,8 @@ function downloadCsv(rows) {
 }
 
 export default function Management() {
+  const { features } = useFeatures();
+  const tabFeatures = { reports: 'reports', customers: 'customers', reviews: 'reviews', coupons: 'coupons', delivery: 'shipping', storefront: 'storefront', fulfillment: 'shipping', inventory: 'inventory' };
   const [tab, setTab] = useState("reports");
   const [customers, setCustomers] = useState([]); const [reviews, setReviews] = useState([]); const [coupons, setCoupons] = useState([]);
   const [report, setReport] = useState({ orders: [], orderCount: 0, salesTotal: 0, topProducts: [] });
@@ -24,16 +27,19 @@ export default function Management() {
   const [coupon, setCoupon] = useState({ id: null, code: "", discountType: "percentage", discountValue: "", minimumAmount: "0", expiresAt: "", enabled: true });
   const load = async () => {
     try {
-      const [c, r, p, s, content] = await Promise.all([axios.get(`${apiURL}/api/admin/customers`), axios.get(`${apiURL}/api/admin/reviews`), axios.get(`${apiURL}/api/admin/coupons`), axios.get(`${apiURL}/api/shipping`), axios.get(`${apiURL}/api/storefront`)]);
+      const optional = (key, path) => features[key] ? axios.get(`${apiURL}${path}`) : Promise.resolve({ data: {} });
+      const [c, r, p, s, content] = await Promise.all([optional('customers', '/api/admin/customers'), optional('reviews', '/api/admin/reviews'), optional('coupons', '/api/admin/coupons'), optional('shipping', '/api/shipping'), optional('storefront', '/api/storefront')]);
       setCustomers(c.data.customers || []); setReviews(r.data.reviews || []); setCoupons(p.data.coupons || []); setShipping(s.data); setStorefront(content.data);
     } catch (e) { setError("Unable to load dashboard data. Confirm your admin session is active."); }
   };
   const loadReport = async () => {
+    if (!features.reports) return;
     try { const r = await axios.get(`${apiURL}/api/admin/reports`, { params: { from: from || undefined, to: to || undefined } }); setReport(r.data); setError(""); }
     catch (e) { setError("Unable to load sales report."); }
   };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); loadReport(); }, []);
+  useEffect(() => { load(); loadReport(); }, [features]);
+  useEffect(() => { if (!features[tabFeatures[tab]]) setTab(Object.keys(tabFeatures).find((key) => features[tabFeatures[key]]) || ''); }, [features, tab]); // eslint-disable-line react-hooks/exhaustive-deps
   const moderate = async (item, moderationStatus) => { await axios.patch(`${apiURL}/api/admin/reviews`, { productId: item.productId, reviewId: item._id, moderationStatus }); load(); };
   const saveCoupon = async (e) => { e.preventDefault(); try { await axios.post(`${apiURL}/api/admin/coupons`, coupon); setCoupon({ code: "", discountType: "percentage", discountValue: "", minimumAmount: "0", expiresAt: "", enabled: true }); load(); } catch (err) { setError(err.response?.data?.error || "Could not save coupon"); } };
   const toggleCoupon = async (item) => { await axios.post(`${apiURL}/api/admin/coupons`, { id: item._id, ...item, enabled: !item.enabled }); load(); };
@@ -44,9 +50,10 @@ export default function Management() {
   return <AdminLayout><div className="p-4 md:p-8 space-y-5">
     <div><h1 className="text-2xl font-semibold text-gray-800">Store management</h1><p className="text-gray-500">Manage storefront content, delivery pricing, reviews, customers, coupons and sales reports.</p></div>
     {error && <div className="bg-red-100 text-red-700 p-3 rounded">{error}</div>}
-    <div className="flex gap-2"><button className={button} onClick={() => setTab('fulfillment')}>Shipping & fulfillment</button><button className={button} onClick={() => setTab('inventory')}>Inventory & variants</button></div>
+    {!tab && <p>No management features are enabled for this shop.</p>}
+    <div className="flex gap-2">{features.shipping && <button className={button} onClick={() => setTab('fulfillment')}>Shipping & fulfillment</button>}{features.inventory && <button className={button} onClick={() => setTab('inventory')}>Inventory & variants</button>}</div>
     {(tab === 'inventory' || tab === 'fulfillment') && <Operations key={tab} mode={tab} />}
-    <div className="flex flex-wrap gap-2">{[["reports", "Sales reports"], ["customers", "Customers"], ["reviews", `Reviews (${reviews.filter((r) => r.moderationStatus === "Pending").length} pending)`], ["coupons", "Coupons"], ["delivery", "Delivery"], ["storefront", "Storefront content"]].map(([key, name]) => <button key={key} onClick={() => setTab(key)} className={`${tab === key ? button : "px-3 py-2 bg-white text-gray-700 shadow"}`}>{name}</button>)}</div>
+    <div className="flex flex-wrap gap-2">{[["reports", "Sales reports"], ["customers", "Customers"], ["reviews", `Reviews (${reviews.filter((r) => r.moderationStatus === "Pending").length} pending)`], ["coupons", "Coupons"], ["delivery", "Delivery"], ["storefront", "Storefront content"]].filter(([key]) => features[tabFeatures[key]]).map(([key, name]) => <button key={key} onClick={() => setTab(key)} className={`${tab === key ? button : "px-3 py-2 bg-white text-gray-700 shadow"}`}>{name}</button>)}</div>
     {tab === "reports" && <section className={panel}>
       <div className="flex flex-wrap items-end gap-3 mb-5"><label className="text-sm">From<input className="block border p-2" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label><label className="text-sm">To<input className="block border p-2" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label><button onClick={loadReport} className={button}>Apply dates</button><button onClick={() => downloadCsv(report.orders)} className="px-3 py-2 bg-indigo-600 text-white rounded">Export CSV</button></div>
       <div className="grid md:grid-cols-2 gap-4"><div className="bg-gray-50 p-5"><div className="text-sm text-gray-500">Orders in range</div><strong className="text-2xl">{report.orderCount}</strong></div><div className="bg-gray-50 p-5"><div className="text-sm text-gray-500">Sales total (₹)</div><strong className="text-2xl">₹{Number(report.salesTotal).toFixed(2)}</strong></div></div>

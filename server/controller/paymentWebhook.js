@@ -13,7 +13,7 @@ module.exports = async (req, res) => {
     if (payment && payment.order_id && ['payment.captured', 'payment.failed'].includes(event)) {
       const captured = event === 'payment.captured';
       // A late failure must never downgrade a captured payment. Updates are idempotent.
-      await Payment.updateOne({ providerOrderId: payment.order_id, ...(captured ? {} : { status: { $nin: ['Paid', 'Captured'] } }) }, { $set: { status: captured ? 'Captured' : 'Failed', paymentId: payment.id, note: captured ? 'Provider confirmed payment. Check the order list for checkout completion.' : String(payment.error_description || 'Provider confirmed payment failure').slice(0, 300) } });
+      await Payment.updateOne({ providerOrderId: payment.order_id, ...(captured ? { status: { $ne: 'Paid' } } : { status: { $nin: ['Paid', 'Captured'] } }) }, { $set: { status: captured ? 'Captured' : 'Failed', paymentId: payment.id, note: captured ? 'Provider confirmed payment. Check the order list for checkout completion.' : String(payment.error_description || 'Provider confirmed payment failure').slice(0, 300) } });
     }
     res.json({ received: true });
   } catch (error) { res.status(500).json({ error: 'Unable to record event. Please retry.' }); }

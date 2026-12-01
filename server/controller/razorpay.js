@@ -12,6 +12,7 @@ function getRazorpayInstance() {
 class RazorpayController {
   async createOrder(req, res) {
     try {
+      if (req.body.couponCode && !(await require('../config/features').load()).features.coupons) return res.status(403).json({ error: 'Coupons are not enabled for this shop' });
       const pricing = await calculateOrder(req.body.allProduct, req.body.couponCode, req.body.state);
       const razorpay = getRazorpayInstance();
       const options = {

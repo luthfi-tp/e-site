@@ -8,6 +8,7 @@ import "./style.css";
 import TrackOrder from "./TrackOrder";
 import axios from 'axios';
 import StoreActivity from './StoreActivity';
+import { Feature } from '../../FeatureAccess';
 
 export default function Navber() {
   const { data, dispatch } = useContext(LayoutContext);
@@ -26,12 +27,12 @@ export default function Navber() {
     <div className="store-header-main store-container">
       <Link to="/" className="store-logo" aria-label="Hayroo home">HAYROO<span>THE STORE</span></Link>
       <form className="store-search" onSubmit={search}><span aria-hidden="true">⌕</span><input aria-label="Search products" placeholder="Search products..." value={query} onChange={(event) => setQuery(event.target.value)} /><button type="submit">Search</button></form>
-      <button className="store-track" onClick={() => setTrackingOpen(true)}>Track order</button>
+      <Feature name="tracking"><button className="store-track" onClick={() => setTrackingOpen(true)}>Track order</button></Feature>
       <Link to="/wish-list" className="store-icon-link" aria-label="Wishlist">♡</Link>
       {localStorage.getItem("jwt") ? <details className="store-account"><summary aria-label="Account">♙</summary><div>{isAdmin() ? <Link to="/admin/dashboard">Admin dashboard</Link> : <><Link to="/user/orders">My orders</Link><Link to="/user/profile">My profile</Link><Link to="/user/setting">Account settings</Link></>}<button onClick={logout}>Sign out</button></div></details> : <button className="store-icon-link" onClick={account} aria-label="Sign in">♙</button>}
       <Link to="/cart" className="store-cart-link" aria-label={`Cart, ${cartCount} items`}>♧{cartCount > 0 && <span>{cartCount}</span>}</Link>
       {localStorage.getItem("jwt") && <button className="store-signout" onClick={logout}>Sign out</button>}
     </div>
     <nav className="store-category-nav" aria-label="Shop categories"><div>{menu.length ? menu.map((item, i) => <Link key={i} to={item.path} className={location.pathname === item.path ? 'active' : ''}>{item.label}</Link>) : <><Link className={location.pathname === "/" ? "active" : ""} to="/">Home</Link>{categories.slice(0, 5).map((c) => <Link className={location.pathname === `/products/category/${c._id}` ? "active" : ""} key={c._id} to={`/products/category/${c._id}`}>{c.cName}</Link>)}{categories.length > 5 && <details><summary>More</summary><div className="store-more">{categories.slice(5).map((c) => <Link key={c._id} to={`/products/category/${c._id}`}>{c.cName}</Link>)}</div></details>}</>}</div></nav>
-  </header>{trackingOpen && <TrackOrder onClose={() => setTrackingOpen(false)} />}</>;
+  </header>{trackingOpen && <Feature name="tracking"><TrackOrder onClose={() => setTrackingOpen(false)} /></Feature>}</>;
 }

@@ -8,10 +8,12 @@ import { fetchData, pay } from "./Action";
 import axios from "axios";
 import { formatINR } from "../../../utils/currency";
 
+import { Feature, useFeatures } from '../../FeatureAccess';
 const apiURL = process.env.REACT_APP_API_URL;
 const INDIA_STATES = ["Andhra Pradesh", "Arunachal Pradesh", "Assam", "Bihar", "Chhattisgarh", "Goa", "Gujarat", "Haryana", "Himachal Pradesh", "Jharkhand", "Karnataka", "Kerala", "Madhya Pradesh", "Maharashtra", "Manipur", "Meghalaya", "Mizoram", "Nagaland", "Odisha", "Punjab", "Rajasthan", "Sikkim", "Tamil Nadu", "Telangana", "Tripura", "Uttar Pradesh", "Uttarakhand", "West Bengal", "Andaman and Nicobar Islands", "Chandigarh", "Dadra and Nagar Haveli and Daman and Diu", "Delhi", "Jammu and Kashmir", "Ladakh", "Lakshadweep", "Puducherry"];
 
 export const CheckoutComponent = (props) => {
+  const { features } = useFeatures();
   const history = useHistory();
   const { data, dispatch } = useContext(LayoutContext);
 
@@ -38,6 +40,10 @@ export const CheckoutComponent = (props) => {
     const timer = setTimeout(() => axios.post(`${apiURL}/api/commerce/quote`, { items: JSON.parse(localStorage.getItem('cart') || '[]'), state: state.state, couponCode: appliedCouponCode }).then((r) => { if (active) setQuote(r.data); }).catch((e) => { if (active) setQuoteError(e.response?.data?.error || 'Unable to calculate total'); }), 300);
     return () => { active = false; clearTimeout(timer); };
   }, [state.state, appliedCouponCode]);
+  useEffect(() => {
+    if (!features.coupons) { setAppliedCouponCode(''); setCouponCode(''); setCouponDiscount(0); setCouponMessage(''); }
+    setState((previous) => ({ ...previous, paymentMethod: features.onlinePayments ? (features.cod && options.codEnabled ? previous.paymentMethod || 'Online' : 'Online') : 'COD' }));
+  }, [features.coupons, features.onlinePayments, features.cod, options.codEnabled]);
   const applyCoupon = async () => {
     try {
       const result = await axios.post(`${apiURL}/api/coupons/validate`, { code: couponCode, subtotal: totalCost() });
@@ -180,15 +186,15 @@ export const CheckoutComponent = (props) => {
                   placeholder="+91"
                 />
               </div>
-              <div className="flex gap-2 mb-2">
+              <Feature name="coupons"><div className="flex gap-2 mb-2">
                 <input className="border px-3 py-2 flex-1" value={couponCode} onChange={(e) => { setCouponCode(e.target.value); setCouponDiscount(0); setAppliedCouponCode(""); setCouponMessage(""); }} placeholder="Coupon code" />
                 <button type="button" onClick={applyCoupon} className="px-4 py-2 bg-gray-200 rounded">Apply</button>
               </div>
-              {couponMessage && <div className="text-sm text-gray-600 mb-2">{couponMessage}</div>}
+              </Feature>{couponMessage && <div className="text-sm text-gray-600 mb-2">{couponMessage}</div>}
               {couponDiscount > 0 && <div className="text-sm mb-3">Discount: −{formatINR(couponDiscount)}</div>}
               <div className="border rounded p-4 my-4">{quote ? <><p>Items: {formatINR(quote.subtotal)}</p><p>Discount: −{formatINR(quote.discount)}</p><p>Delivery: {formatINR(quote.shippingCharge)}</p><p>Tax ({quote.tax.rate}%): {formatINR(quote.tax.amount)}</p><strong>Total to pay: {formatINR(quote.totalAmount)}</strong></> : <p role="status">{quoteError || 'Calculating total…'}</p>}</div>
-              {options.codEnabled && <label className="block mb-4">Payment method<select className="border p-3 w-full" value={state.paymentMethod || 'Online'} onChange={(e) => setState({ ...state, paymentMethod: e.target.value })}><option value="Online">Pay online (UPI / card)</option><option value="COD">Cash on delivery</option></select></label>}
-              <button type="button" disabled={!quote}
+              {features.cod && options.codEnabled && <label className="block mb-4">Payment method<select className="border p-3 w-full" value={state.paymentMethod || 'Online'} onChange={(e) => setState({ ...state, paymentMethod: e.target.value })}>{features.onlinePayments && <option value="Online">Pay online (UPI / card)</option>}<option value="COD">Cash on delivery</option></select></label>}
+              <button type="button" disabled={!quote || (!features.onlinePayments && !(features.cod && options.codEnabled))}
                 onClick={(e) =>
                   quote && pay(data, dispatch, state, setState, () => quote.totalAmount, history, quote.shippingCharge, appliedCouponCode)
                 }

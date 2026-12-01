@@ -8,6 +8,7 @@ import { LayoutContext } from "../layout";
 import { isAuthenticate } from "../auth/fetchApi";
 
 import "./style.css";
+import { Feature, useFeatures } from '../../FeatureAccess';
 
 const Menu = () => {
   const { data, dispatch } = useContext(ProductDetailsContext);
@@ -24,7 +25,7 @@ const Menu = () => {
         >
           Description
         </div>
-        <div
+        <Feature name="reviews"><div
           onClick={(e) => dispatch({ type: "menu", payload: false })}
           className={`${
             !data.menu ? "border-b-2 border-yellow-700" : ""
@@ -34,7 +35,7 @@ const Menu = () => {
           <span className="absolute text-xs top-0 right-0 mt-2 bg-yellow-700 text-white rounded px-1">
             {layoutData.singleProductDetail.pRatingsReviews.length}
           </span>
-        </div>
+        </div></Feature>
       </div>
     </Fragment>
   );
@@ -56,6 +57,7 @@ const RatingReview = () => {
 };
 
 const ProductDetailsSectionTwo = (props) => {
+  const { features } = useFeatures();
   const { data } = useContext(ProductDetailsContext);
   const { data: layoutData } = useContext(LayoutContext);
   const [singleProduct, setSingleproduct] = useState({});
@@ -72,7 +74,7 @@ const ProductDetailsSectionTwo = (props) => {
     <Fragment>
       <section className="m-4 md:mx-12 md:my-8">
         <Menu />
-        {data.menu ? (
+        {data.menu || !features.reviews ? (
           <div className="mt-6">{singleProduct.pDescription}</div>
         ) : (
           <RatingReview />

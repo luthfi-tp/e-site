@@ -33,7 +33,7 @@ exports.isAdmin = async (req, res, next) => {
     const userId = req.userDetails && req.userDetails._id;
     const reqUser = userId ? await userModel.findById(userId) : null;
     const allowedEmails = (process.env.ADMIN_EMAILS || "").split(",").map((email) => email.trim().toLowerCase()).filter(Boolean);
-    const owner = reqUser && reqUser.userRole === 1 && allowedEmails.includes(reqUser.email.toLowerCase());
+    const owner = require('../config/features').isSuperAdmin(reqUser) || (reqUser && reqUser.userRole === 1 && allowedEmails.includes(reqUser.email.toLowerCase()));
     const { permissions, area } = require('../config/commerceRules');
     if (!owner && (!reqUser || !reqUser.staffRole || !(permissions[reqUser.staffRole] || []).includes(area(req.originalUrl.split('?')[0])))) return res.status(403).json({ error: 'Your staff role does not have access to this page or action' });
     req.adminUser = reqUser;

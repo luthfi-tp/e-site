@@ -130,6 +130,7 @@ class Order {
         const settings = await require('../models/storeSettings').findOne({ key: 'store' }).lean() || {};
         const pricing = await calculateOrder(allProduct, couponCode, state);
         if (cod) {
+          if (couponCode && !(await require('../config/features').load()).features.coupons) return res.status(403).json({ error: 'Coupons are not enabled for this shop' });
           if (!settings.codEnabled || !/^[a-f0-9-]{16,80}$/i.test(req.body.checkoutKey || '')) return res.status(400).json({ error: 'Cash on delivery is unavailable' });
         } else {
           const razorpay = new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
@@ -167,6 +168,7 @@ class Order {
           amount: pricing.totalAmount,
           transactionId,
           checkoutKey: key,
+          sessionId: /^[a-f0-9-]{16,80}$/i.test(req.body.sessionId || '') ? req.body.sessionId : undefined,
           paymentMethod: cod ? 'COD' : 'Online',
           paymentStatus: cod ? 'Pending' : 'Paid',
           pricing,
@@ -213,8 +215,9 @@ class Order {
     } else {
       try {
         const current = await orderModel.findById(oId);
+        if (current && ['Delivered', 'Cancelled'].includes(current.status) && current.status !== status) return res.status(400).json({ error: 'Completed or cancelled orders cannot be reopened' });
         if (current && current.paymentMethod === 'COD' && !current.codVerified && ['Processing', 'Packed', 'Shipped', 'Delivered'].includes(status)) return res.status(400).json({ error: 'Verify this COD order under Payments first' });
-        const updated = await orderModel.findByIdAndUpdate(oId, { status, updatedAt: Date.now() }, { new: true, runValidators: true }).populate("user", "name email");
+        const updated = current && await orderModel.findOneAndUpdate({ _id: oId, updatedAt: current.updatedAt }, { $set: { status }, $push: { shipmentEvents: { status, note: 'Admin order update' } } }, { new: true, runValidators: true }).populate("user", "name email");
         if (!updated) return res.status(404).json({ error: "Order not found" });
         notifications.sendStatusUpdate(updated);
         return res.json({ success: "Order updated successfully" });

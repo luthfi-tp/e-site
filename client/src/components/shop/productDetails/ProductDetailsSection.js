@@ -13,6 +13,7 @@ import { slideImage, cartList } from "./Mixins";
 import { totalCost } from "../partials/Mixins";
 import { formatINR } from "../../../utils/currency";
 
+import { Feature } from '../../FeatureAccess';
 const apiURL = process.env.REACT_APP_API_URL;
 
 const ProductDetailsSection = (props) => {
@@ -250,11 +251,11 @@ const ProductDetailsSection = (props) => {
                 <label htmlFor="product-quantity">Quantity</label>
                 <input id="product-quantity" type="number" min="1" max={available || 1} value={quantitiy} className="border p-2 w-20" onChange={(e) => setQuantitiy(Math.max(1, Math.min(available || 1, Number(e.target.value) || 1)))} />
               </div>
-              <div className="product-action-row">
+              <Feature name="checkout" fallback={<p>New orders are currently unavailable.</p>}><div className="product-action-row">
                 <button type="button" disabled={!available} onClick={saveCartLine} className="product-action-button product-cart-button" style={{ background: '#303031', opacity: available ? 1 : 0.5 }}>Add to cart</button>
                 <button type="button" disabled={!available} onClick={buyNow} className="product-action-button product-buy-button" style={{ opacity: available ? 1 : 0.5 }}>Buy now</button>
               </div>
-              {!available && <p>{(sProduct.variants || []).length && !variantId ? 'Choose your size and color above.' : 'Out of stock'}</p>}
+              </Feature>{!available && <p>{(sProduct.variants || []).length && !variantId ? 'Choose your size and color above.' : 'Out of stock'}</p>}
               {cartMessage && <p role="status">{cartMessage}</p>}
 
             </div>

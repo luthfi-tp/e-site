@@ -75,6 +75,12 @@ app.use(express.urlencoded({ extended: false }));
 app.use(express.json({ limit: '2mb', verify: (req, res, buffer) => { req.rawBody = buffer; } }));
 
 // Routes
+app.get('/api/features', async (req, res) => {
+  try { res.set('Cache-Control', 'no-store').json({ features: (await require('./config/features').load()).features }); }
+  catch (e) { res.status(503).json({ error: 'Feature settings unavailable' }); }
+});
+app.use('/api/super-admin', require('./routes/superAdmin'));
+app.use(require('./config/features').gate);
 app.get("/", (req, res) => {
   res.json({
     status: "success",

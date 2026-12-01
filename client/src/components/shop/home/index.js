@@ -8,6 +8,7 @@ import ProductCategory from "./ProductCategory";
 import { homeState, homeReducer } from "./HomeContext";
 import SingleProduct from "./SingleProduct";
 import { LayoutContext } from "../layout";
+import { Feature } from '../../FeatureAccess';
 
 export const HomeContext = createContext();
 
@@ -76,7 +77,7 @@ const HomeComponent = () => {
         </div>
       </section>
 
-      <section id="reviews" className="mx-4 md:mx-8 my-12 scroll-mt-24" aria-labelledby="reviews-heading">
+      <Feature name="reviews"><section id="reviews" className="mx-4 md:mx-8 my-12 scroll-mt-24" aria-labelledby="reviews-heading">
         <div className="flex items-end justify-between border-b pb-3">
           <div><p className="text-xs uppercase tracking-widest text-yellow-700">Customer feedback</p><h2 id="reviews-heading" className="mt-1 text-2xl font-semibold text-gray-800">What shoppers are saying</h2></div>
           <span className="hidden sm:block text-sm text-gray-500">Recent product reviews</span>
@@ -89,7 +90,7 @@ const HomeComponent = () => {
           </button>)}
           {reviews.length === 0 && <p className="py-4 text-sm text-gray-500">Customer reviews will appear here as shoppers share feedback on products.</p>}
         </div>
-      </section>
+      </section></Feature>
     </Fragment>
   );
 };

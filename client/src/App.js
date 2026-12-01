@@ -1,5 +1,6 @@
 import React, { Fragment, useReducer } from "react";
 import Routes from "./components";
+import { FeatureProvider } from './components/FeatureAccess';
 import { LayoutContext, layoutState, layoutReducer } from "./components/shop";
 
 function App() {
@@ -7,7 +8,7 @@ function App() {
   return (
     <Fragment>
       <LayoutContext.Provider value={{ data, dispatch }}>
-        <Routes />
+        <FeatureProvider><Routes /></FeatureProvider>
       </LayoutContext.Provider>
     </Fragment>
   );

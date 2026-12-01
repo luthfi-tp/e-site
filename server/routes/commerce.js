@@ -11,11 +11,15 @@ const fail = (message, status = 400) => { const e = new Error(message); e.status
 const razorpay = () => new Razorpay({ key_id: process.env.RAZORPAY_KEY_ID, key_secret: process.env.RAZORPAY_KEY_SECRET });
 const ownOrder = async (req) => { const order = await Order.findOne({ _id: req.params.id, user: req.userDetails._id }).populate('allProduct.id', 'pName'); if (!order) fail('Order not found', 404); return order; };
 const publicSettings = (s) => ({ codEnabled: !!s.codEnabled, taxEnabled: !!s.taxEnabled, returnDays: s.returnDays ?? 10, navigation: s.navigation || [] });
-router.get('/public', run(async (req, res) => res.json(publicSettings(await Settings.findOne({ key: 'store' }).lean() || {}))));
+router.get('/public', run(async (req, res) => {
+  const settings = publicSettings(await Settings.findOne({ key: 'store' }).lean() || {});
+  const { features } = await require('../config/features').load();
+  res.json({ ...settings, codEnabled: settings.codEnabled && features.cod, onlinePayments: features.onlinePayments });
+}));
 router.get('/seo/:kind/:id', run(async (req, res) => { const model = req.params.kind === 'product' ? Product : require('../models/categories'); const item = await model.findById(req.params.id).select('seoTitle seoDescription pName cName pDescription cDescription').lean(); res.json(item || {}); }));
 router.post('/visit', run(async (req, res) => { const id = String(req.body.sessionId || ''); if (!/^[a-f0-9-]{16,80}$/i.test(id)) fail('Invalid session'); await Visit.updateOne({ sessionId: id }, { $setOnInsert: { expires: new Date(Date.now() + 90 * 86400000) } }, { upsert: true }); res.json({ ok: true }); }));
 router.use(loginCheck);
-router.post('/quote', run(async (req, res) => { const p = await require('../config/orderPricing').calculateOrder(req.body.items, req.body.couponCode, req.body.state); res.json({ ...p, items: p.items.map(({ unitCost, ...item }) => item) }); }));
+router.post('/quote', run(async (req, res) => { if (req.body.couponCode && !req.featureAccess.features.coupons) fail('Coupons are not enabled for this shop', 403); const p = await require('../config/orderPricing').calculateOrder(req.body.items, req.body.couponCode, req.body.state); res.json({ ...p, items: p.items.map(({ unitCost, ...item }) => item) }); }));
 router.get('/my/returns', run(async (req, res) => res.json(await Return.find({ user: req.userDetails._id }).populate('order', 'orderCode refunds').sort({ createdAt: -1 }))));
 router.post('/my/orders/:id/return', run(async (req, res) => {
   const order = await ownOrder(req);
@@ -42,10 +46,13 @@ router.put('/my/cart', run(async (req, res) => {
 router.get('/my/cart', run(async (req, res) => res.json(await Checkout.findOne({ user: req.userDetails._id }).lean() || { items: [] })));
 router.post('/my/payment-failed', run(async (req, res) => { await Payment.updateOne({ user: req.userDetails._id, providerOrderId: req.body.providerOrderId, status: 'Started' }, { $set: { status: 'Customer reported failure', note: String(req.body.note || '').slice(0, 300) } }); res.json({ saved: true }); }));
 router.get('/access', run(async (req, res) => {
-  const user = await User.findById(req.userDetails._id); const owner = user && user.userRole === 1 && (process.env.ADMIN_EMAILS || '').toLowerCase().split(',').map((v) => v.trim()).includes(user.email.toLowerCase());
-  res.json({ owner, role: owner ? 'Owner' : user.staffRole, permissions: owner ? ['all'] : permissions[user.staffRole] || [] });
+  const user = await User.findById(req.userDetails._id);
+  const superAdmin = require('../config/features').isSuperAdmin(user);
+  const owner = superAdmin || (user && user.userRole === 1 && (process.env.ADMIN_EMAILS || '').toLowerCase().split(',').map((v) => v.trim()).includes(user.email.toLowerCase()));
+  res.set('Cache-Control', 'no-store').json({ owner: Boolean(owner), superAdmin, role: superAdmin ? 'Super admin' : owner ? 'Owner' : user?.staffRole, permissions: owner ? ['all'] : permissions[user?.staffRole] || [] });
 }));
 router.use(isAdmin);
+router.get('/catalog-products', run(async (req, res) => res.json({ products: await Product.find({}).select('+costPrice').sort({ pName: 1 }).lean() })));
 router.get('/returns', run(async (req, res) => res.json(await Return.find({}).populate('order', 'orderCode amount refunds paymentStatus').populate('user', 'name email').sort({ createdAt: -1 }))));
 router.patch('/returns/:id', run(async (req, res) => {
   const item = await Return.findById(req.params.id); if (!item) fail('Request not found');
@@ -120,6 +127,7 @@ router.patch('/staff', run(async (req, res) => {
   if (!req.isOwner) fail('Only the store owner can manage staff', 403);
   const email = String(req.body.email || '').trim().toLowerCase();
   if ((process.env.ADMIN_EMAILS || '').toLowerCase().split(',').map((v) => v.trim()).includes(email)) fail('The owner account cannot be changed here');
+  if (require('../config/features').isSuperAdmin(await User.findOne({ email }).select('_id'))) fail('This account cannot be changed here', 403);
   if (req.body.role && !permissions[req.body.role]) fail('Unknown role');
   const user = await User.findOneAndUpdate({ email }, { $set: { staffRole: req.body.role || '', userRole: req.body.role ? 1 : 0 } }, { new: true });
   if (!user) fail('Ask this person to create a customer account first'); res.json({ saved: true });
@@ -157,10 +165,11 @@ router.get('/analytics', run(async (req, res) => {
   const days = Math.min(90, Math.max(1, Number(req.query.days) || 30)); const since = new Date(Date.now() - days * 86400000);
   const orders = await Order.find({ createdAt: { $gte: since }, paymentStatus: { $in: ['Paid', 'Partially refunded', 'Refunded'] } }).lean();
   const sessions = await Visit.countDocuments({ createdAt: { $gte: since } });
+  const convertedSessions = await Visit.countDocuments({ createdAt: { $gte: since }, sessionId: { $in: [...new Set(orders.map((o) => o.sessionId).filter(Boolean))] } });
   const buyers = {}; let revenue = 0, costs = 0, missingCost = 0;
   for (const o of orders) { buyers[o.user] = (buyers[o.user] || 0) + 1; revenue += o.amount - (o.refunds || []).filter((r) => r.status === 'processed').reduce((s, r) => s + r.amount, 0); for (const line of o.allProduct) { if (line.unitCost == null) missingCost++; else costs += line.unitCost * line.quantitiy; } }
   const repeat = Object.values(buyers).filter((n) => n > 1).length;
-  res.json({ days, orders: orders.length, revenue: money(revenue), averageOrder: orders.length ? money(revenue / orders.length) : 0, repeatCustomers: repeat, sessions, ordersPerSession: sessions ? money(orders.length / sessions * 100) : null, estimatedMargin: missingCost ? null : money(revenue - costs - orders.reduce((s, o) => s + (o.shippingCharge || 0) + (o.pricing?.tax?.amount || 0), 0)), missingCost });
+  res.json({ days, orders: orders.length, revenue: money(revenue), averageOrder: orders.length ? money(revenue / orders.length) : 0, repeatCustomers: repeat, sessions, conversionRate: sessions ? money(convertedSessions / sessions * 100) : null, estimatedMargin: missingCost ? null : money(revenue - costs - orders.reduce((s, o) => s + (o.shippingCharge || 0) + (o.pricing?.tax?.amount || 0), 0)), missingCost });
 }));
 router.post('/orders/bulk', run(async (req, res) => { const { ids, status } = req.body; if (!Array.isArray(ids) || !ids.length || ids.length > 100 || !['Processing', 'Packed'].includes(status)) fail('Select up to 100 orders and a status'); const result = await Order.updateMany({ _id: { $in: ids }, status: { $in: ['Confirmed', 'Not processed', 'Processing'] }, $or: [{ paymentMethod: { $ne: 'COD' } }, { codVerified: true }] }, { $set: { status }, $push: { shipmentEvents: { status, note: 'Bulk admin update' } } }); res.json({ updated: result.nModified }); }));
 router.post('/catalog/bulk', run(async (req, res) => { const { ids, status } = req.body; if (!Array.isArray(ids) || !ids.length || ids.length > 100 || !['Active', 'Disabled'].includes(status)) fail('Select products and a valid status'); const result = await Product.updateMany({ _id: { $in: ids } }, { $set: { pStatus: status } }); res.json({ updated: result.nModified }); }));

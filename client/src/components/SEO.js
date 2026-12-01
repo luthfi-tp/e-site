@@ -8,6 +8,7 @@ const routes = [
   [/^\/products\//, "Product details | Hayroo", "View product details, availability and customer reviews at Hayroo."],
   [/^\/wish-list$/, "Wishlist | Hayroo", "Your saved products on Hayroo."],
   [/^\/checkout$/, "Checkout | Hayroo", "Review your Hayroo order and complete checkout securely."],
+  [/^\/(about|contact|shipping|returns|cancellation|payment-and-delivery|privacy|terms|faq)$/, "Customer information | Hayroo", "Learn about Hayroo delivery, payment, returns and customer support."],
 ];
 
 export default function SEO() {
